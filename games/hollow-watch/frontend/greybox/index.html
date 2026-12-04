@@ -18,7 +18,21 @@
 				<div id="boss-hp" role="meter" aria-label="Boss health"><i></i><i></i><span></span></div>
 				<div id="boss-notes"><span id="boss-rounds"></span><span id="boss-bank"></span></div>
 			</div>
+			<section id="night-hud" class="mode-hud" aria-labelledby="night-title" hidden>
+				<h2 id="night-title">Night Watch</h2>
+				<div id="night-count" class="mode-readout"></div>
+				<div id="night-state"></div>
+				<div id="night-board" role="list" aria-label="Bullet holes and sticky wilds by cell"></div>
+				<p id="night-detail" class="mode-detail" hidden></p>
+			</section>
+			<section id="descent-hud" class="mode-hud" aria-labelledby="descent-title" hidden>
+				<h2 id="descent-title">The Descent</h2>
+				<div id="descent-count" class="mode-readout"></div>
+				<div id="descent-state"></div>
+				<p id="descent-detail" class="mode-detail" hidden></p>
+			</section>
 		</div>
+		<div id="descent-reveal" aria-hidden="true" hidden><span></span><strong></strong></div>
 		<div id="banner" hidden aria-hidden="true"><strong></strong><span></span></div>
 		<div id="credit" hidden aria-hidden="true"></div>
 		<div id="hero-tag" aria-hidden="true">INVESTIGATOR</div>

@@ -24,10 +24,18 @@ const credit = $('credit');
 const glyphs = $('glyphs');
 const bossHud = $('boss-hud');
 const bossHp = $('boss-hp');
+const nightHud = $('night-hud');
+const descentHud = $('descent-hud');
+const descentReveal = $('descent-reveal');
+const nightCells = Array.from({ length: 15 }, () => {
+	const element = document.createElement('span');
+	element.setAttribute('role', 'listitem');
+	return $('night-board').appendChild(element);
+});
 const media = matchMedia('(prefers-reduced-motion: reduce)');
 const publicPreview = import.meta.env.MODE === 'preview-public';
 const baseRotation = ['small_win', 'no_win', 'two_scatter_tease', 'big_win', 'disconnect_mid_round'];
-let nextDemo = 0;
+let nextDemo = 0, lastRotation;
 const wallet = 'http://127.0.0.1:8787';
 const labels = Array.from({ length: 15 }, () => glyphs.appendChild(document.createElement('span')));
 const multiplier = amount => `${(amount / 100).toFixed(2)}x`;
@@ -58,7 +66,8 @@ function cellText(c, r) {
 }
 function updateGrid() {
 	$('grid').textContent = state.grid && state.landed.length ? Array.from({ length: 3 }, (_, r) =>
-		Array.from({ length: state.boss ? 2 : 5 }, (_, c) => (state.landed[c] == null ? '·' : cellText(c, r) || '·').padEnd(state.boss ? 9 : 3)).join(' ')).join('\n') : 'No reels landed yet.';
+		Array.from({ length: state.boss ? 2 : 5 }, (_, c) => (state.landed[c] == null ? '·' : cellText(c, r) || '·').padEnd(state.boss ? 9 : 3)).join(' ')).join('\n') :
+		state.feature?.kind === 'nightWatch' ? 'Recorded checkpoint · No grid returned.' : 'No reels landed yet.';
 }
 function showBoss(step, snap) {
 	const boss = state.boss = step.boss;
@@ -73,6 +82,84 @@ function showBoss(step, snap) {
 	bossHp.lastElementChild.textContent = `${boss.hp} / ${boss.maxHp} HP`;
 	$('boss-rounds').textContent = `${boss.roundsRemaining} ${boss.roundsRemaining === 1 ? 'round' : 'rounds'}`;
 	$('boss-bank').textContent = `Banked ${multiplier(boss.banked)}`;
+}
+function featureDetail(id, text) {
+	const line = $(id);
+	line.textContent = text;
+	line.hidden = !text;
+}
+function showFeature(step, snap) {
+	const f = state.feature = step?.feature;
+	const night = f?.kind === 'nightWatch';
+	nightHud.hidden = !night;
+	descentHud.hidden = f?.kind !== 'descent';
+	descentReveal.hidden = true;
+	if (!f) { delete stage.dataset.feature; return; }
+	stage.dataset.feature = f.kind;
+	let message, detail = '', outcome;
+	if (night) {
+		$('night-title').textContent = f.eclipse ? 'Eclipse Watch' : 'Night Watch';
+		$('night-count').textContent = `${f.spin}/${f.awarded} spins played · ${f.remaining} left`;
+		$('night-state').textContent = `${f.elderCount} ${f.elderCount === 1 ? 'Elder' : 'Elders'} · ${f.sticky.length} locked W · Madness ${f.madness}`;
+		state.nightHoles = new Map(f.holes.map(h => [cellId(h.cell), h.value]));
+		state.nightSticky = new Set(f.sticky.map(cellId));
+		state.nightScatter = new Set(f.scatter.map(cellId));
+		for (const [i, element] of nightCells.entries()) {
+			const col = i % 5, row = Math.floor(i / 5), id = cellId([col, row]);
+			const hole = state.nightHoles.get(id), sticky = state.nightSticky.has(id);
+			element.textContent = [sticky ? 'W' : '', hole ? `×${hole}` : ''].filter(Boolean).join(' ') || '–';
+			element.toggleAttribute('data-marked', !!hole);
+			element.toggleAttribute('data-sticky', sticky);
+			element.title = `Reel ${col + 1}, row ${row + 1}: ${hole ? `hole ×${hole}` : 'no hole'}${sticky ? ', sticky wild' : ''}`;
+			element.setAttribute('aria-label', element.title);
+		}
+		if (['night-start', 'night-spin', 'night-checkpoint'].includes(step.phase)) {
+			state.grid = f.grid;
+			state.hits.clear(); state.hitTimes.clear(); state.credit = null;
+			state.landed = f.grid ? Array(5).fill(snap || step.phase === 'night-start' ? -Infinity : clock()) : [];
+			updateGrid();
+		}
+		if (step.phase === 'night-start') message = f.elderCount ? 'Elder Lanterns seeded bullet holes' : 'Lanterns trigger free spins';
+		if (step.phase === 'night-spin') message = `Free spin ${f.spin}`;
+		if (step.phase === 'night-checkpoint') { message = 'Recorded checkpoint'; detail = f.context; }
+		if (step.phase === 'night-win') {
+			message = `Recorded win · ${multiplier(f.roundWin)} total`;
+			detail = f.wins.map(w => `+${multiplier(w.amount)}${w.multiplier == null ? '' : ` (×${w.multiplier})`}`).join(' · ');
+		}
+		if (step.phase === 'night-marks') {
+			message = f.cap && f.changes.some(h => h.value === f.cap) ? `Bullet holes capped at ×${f.cap}` : 'Bullet holes updated';
+		}
+		if (step.phase === 'night-retrigger') message = `Lantern retrigger · +${f.added} spins`;
+		if (step.phase === 'night-end') message = f.reason === 'maxWin' ? 'Maximum win reached' : 'Free spins complete';
+		$('win').textContent = multiplier(f.roundWin);
+		featureDetail('night-detail', detail);
+	} else {
+		$('descent-count').textContent = f.floor ? `Floor ${f.floor} / ${f.floorCount}` : `${f.floorCount} floors scheduled`;
+		$('descent-state').textContent = `Pot ${multiplier(f.pot)} · ${f.bullets} spare ${f.bullets === 1 ? 'bullet' : 'bullets'}`;
+		if (step.phase === 'descent-start') message = 'Sigils open the stairwell';
+		if (step.phase === 'descent-checkpoint') { message = 'Recorded checkpoint'; detail = f.context; outcome = 'checkpoint'; }
+		if (step.phase === 'descent-floor') {
+			outcome = f.outcome;
+			if (f.outcome === 'ammo') {
+				message = `Ammo · +${multiplier(f.credit)} to pot`;
+				if (f.uncappedAmount != null) { detail = `Before cap: +${multiplier(f.uncappedAmount)}`; outcome = 'cap'; }
+			} else {
+				message = f.survived ? 'Lurker repelled · spare bullet spent' : 'Lurker · no spare bullet';
+				if (!f.survived) outcome = 'loss';
+			}
+		}
+		if (step.phase === 'descent-end') {
+			message = { bottomReached: 'Bottom reached', lurker: 'Descent stopped by a Lurker', maxWin: 'Maximum win reached' }[f.reason];
+			detail = `${message} · ${multiplier(f.roundWin)} banked`;
+			outcome = f.reason;
+		}
+		featureDetail('descent-detail', detail);
+		descentReveal.dataset.outcome = outcome ?? 'enter';
+		descentReveal.firstElementChild.textContent = f.floor ? `Floor ${f.floor} / ${f.floorCount}` : 'The Descent';
+		descentReveal.lastElementChild.textContent = message;
+		descentReveal.hidden = false;
+	}
+	setPhase(step.phase, message, { snap, feature: f });
 }
 function setBusy(value) {
 	busy = value;
@@ -144,6 +231,14 @@ function draw(at) {
 			label.style.top = `${y * 100}%`;
 			if (label.textContent !== text) label.textContent = text;
 			label.classList.toggle('hit', (state.phase === 'settled' ? state.winners : state.hits).has(i));
+			const id = cellId([cell.a.column, cell.a.row]);
+			label.classList.toggle('elder', text === 'Z3E');
+			label.classList.toggle('sigil', text === 'Z4');
+			label.classList.toggle('feature-scatter', state.nightScatter?.has(id) ?? false);
+			label.classList.toggle('sticky', state.nightSticky?.has(id) ?? false);
+			const hole = state.nightHoles?.get(id);
+			if (hole) label.dataset.hole = `×${hole}`;
+			else delete label.dataset.hole;
 		}
 	}
 	const earned = state.credit;
@@ -221,6 +316,7 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 	state = initial('idle');
 	state.base = book[1]?.type !== 'bossStart';
 	showBoss({}, true);
+	showFeature();
 	for (const [i, step] of steps.entries()) {
 		const snap = i <= prefix;
 		if ('ack' in step) {
@@ -231,6 +327,10 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 		state.beatMs = step.ms;
 		if (step.boss || state.boss) showBoss(step, snap);
 		switch (step.phase) {
+			case 'night-start': case 'night-checkpoint': case 'night-spin': case 'night-win':
+			case 'night-marks': case 'night-retrigger': case 'night-end':
+			case 'descent-start': case 'descent-checkpoint': case 'descent-floor': case 'descent-end':
+				showFeature(step, snap); break;
 			case 'advance': state.grid = step.grid; $('win').textContent = multiplier(0); updateGrid(); setPhase('advance', 'Advancing'); break;
 			case 'land': setPhase('land', `Reel ${step.column + 1} landed`, { column: step.column, snap }); state.landed[step.column] = snap ? -Infinity : state.since; updateGrid(); break;
 			case 'anticipate': state.scatter = new Set(step.scatter); setPhase('anticipate', `Anticipation · reel ${step.column + 1}`, { column: step.column, snap }); break;
@@ -263,7 +363,8 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 				setPhase(step.phase, step.boss.reason === 'allTiersCleared' ? 'All tiers cleared' : 'Rounds exhausted'); break;
 			case 'subtotal': won = step.amount; break;
 			case 'tier':
-				if (!state.grid || state.grid.length === 2) {
+				descentReveal.hidden = true;
+				if ((!state.grid && !state.feature) || state.grid?.length === 2) {
 					state.grid = book[0].grid; state.landed = [0, 0, 0, 0, 0]; state.hits.clear(); updateGrid();
 				}
 				won = step.amount; setPhase('tier', won <= 100 ? 'Result ready' : 'Counting result');
@@ -302,8 +403,10 @@ async function run(kind) {
 	try {
 		if (wantsSound && !cues.enabled) { await cues.enable(); drawSoundButton(); }
 		if (publicPreview) {
-			const key = menu.value === 'rotation' ? baseRotation[nextDemo++ % baseRotation.length] : menu.value;
+			const rotation = menu.value === 'rotation';
+			const key = !rotation ? menu.value : kind === 'replay' ? lastRotation ?? baseRotation[0] : baseRotation[nextDemo % baseRotation.length];
 			await playRound(recorded[key]);
+			if (rotation && kind !== 'replay') { lastRotation = key; nextDemo++; }
 		} else if (kind === 'replay') {
 			const result = await receive(`/bet/replay/hollow-watch/p1/${menu.value}/1`);
 			await playRound(result.state);
@@ -359,6 +462,7 @@ async function start() {
 	if (publicPreview) menu.add(new Option('Base rotation', 'rotation'));
 	for (const [value, text] of Object.entries(cases)) menu.add(new Option(text, value));
 	spin.addEventListener('click', () => tier ? tier.finish?.() : run('spin'));
+	replay.addEventListener('click', () => run('replay'));
 	sound.disabled = false;
 	sound.addEventListener('click', toggleSound);
 	if (publicPreview) {
@@ -366,16 +470,14 @@ async function start() {
 		$('disclosure').textContent = 'DEMO / RECORDED ROUNDS';
 		$('balance').parentElement.hidden = true;
 		$('bet').parentElement.hidden = true;
-		replay.hidden = true;
 		menu.value = 'rotation';
-		setPhase('idle', 'Demo ready · press Spin');
+		setPhase('idle', 'Demo ready · Spin or Replay');
 		setBusy(false);
 		return;
 	}
 	menu.value = 'small_win';
 	session = sessionStorage.getItem('hw-greybox-session') || crypto.randomUUID();
 	sessionStorage.setItem('hw-greybox-session', session);
-	replay.addEventListener('click', () => run('replay'));
 	diag.start = clock();
 	try {
 		if (!await authenticate()) setPhase('idle', 'Ready · select a case');

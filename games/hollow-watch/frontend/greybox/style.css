@@ -23,7 +23,9 @@ h1 { font: 650 clamp(1rem, 3.6vw, 2rem)/1.05 Georgia, serif; margin: 0; }
 #hud { display: grid; align-content: end; gap: 4px; padding: 5px max(8px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background: #17232f; border-top: 1px solid #52626c; }
 .readouts, .controls { display: grid; align-items: center; grid-template-columns: 1.4fr .8fr 1fr; gap: 6px; }
 .controls { grid-template-columns: minmax(86px, 1.4fr) minmax(50px, .7fr) minmax(78px, 1fr) minmax(54px, .7fr); }
-[data-preview] .controls { grid-template-columns: minmax(86px, 1.4fr) minmax(78px, 1fr) minmax(54px, .7fr); }
+[data-preview] .controls { grid-template-columns: minmax(0, 1.4fr) minmax(44px, .7fr) minmax(62px, 1fr) minmax(48px, .7fr); }
+[data-preview] .readouts { grid-template-columns: 1fr; }
+[data-preview] .controls > * { font-size: clamp(.75rem, 2.9vw, 1rem); }
 .readouts { font-size: clamp(.68rem, 2.8vw, .88rem); font-variant-numeric: tabular-nums; }
 .readouts span:last-child { text-align: end; }
 .readouts b { color: #eed8a5; white-space: nowrap; }
@@ -43,6 +45,48 @@ button:disabled, select:disabled { opacity: .68; }
 #transcript { position: absolute; right: 2%; bottom: 11%; font-size: .75rem; min-width: 9em; }
 #transcript summary { padding: 12px 6px; }
 #transcript pre { position: absolute; right: 0; bottom: 100%; margin: 0; padding: 8px; background: #182432; border: 1px solid #607481; }
+#stage[data-feature] #backend { display: none; }
+#stage[data-feature] #status {
+	justify-self: end; max-width: 100%; background: #10131c; padding: .2rem .45rem;
+	font-size: clamp(.72rem, 2.8vw, .95rem); overflow-wrap: anywhere;
+}
+.mode-hud {
+	--panel: #211831; --ink: #f8efff; --edge: #c0a4e2; --tile: #3d2a50;
+	color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 5px;
+	justify-self: end; width: min(100%, 22rem); padding: .38rem .5rem; text-align: start;
+	font-size: clamp(.72rem, 2.8vw, .9rem); font-variant-numeric: tabular-nums;
+}
+.mode-hud h2 { margin: 0 0 .16rem; color: var(--edge); font: 700 clamp(.98rem, 4vw, 1.25rem)/1.1 Georgia, serif; }
+.mode-readout { font-weight: 750; }
+.mode-detail { margin: .36rem 0 0; border-top: 1px solid var(--edge); padding-top: .25rem; }
+#night-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; margin-block-start: .32rem; }
+#night-board span {
+	min-width: 0; min-height: 1.1rem; background: #161322; border-radius: 2px; padding: .1rem .08rem;
+	text-align: center; font-size: clamp(.64rem, 2.55vw, .83rem); font-weight: 700;
+}
+#night-board [data-marked] { background: var(--tile); }
+#night-board [data-sticky] { box-shadow: inset 0 0 0 1px #b4f0d9; color: #d0ffef; }
+#glyphs .elder { color: #ffe6a2; border-color: #ffcb65; background: #322316; }
+#glyphs .sigil { color: #bdf9ed; border-color: #86d9ca; background: #163331; }
+#glyphs .feature-scatter { outline: 2px solid #ffdb8d; outline-offset: 2px; }
+#glyphs .sticky { color: #d0ffef; background: #18352c; border-color: #b4f0d9; border-width: 2px; }
+#glyphs [data-hole]::after {
+	content: attr(data-hole); position: absolute; left: 50%; top: 100%; transform: translateX(-50%);
+	padding: 0 .22rem; background: #342147; color: #fff0ff; border: 1px solid #ab86ce;
+	border-radius: 3px; font-size: .7em; white-space: nowrap;
+}
+#descent-hud { --panel: #132e30; --ink: #e9fff9; --edge: #a4e4d7; }
+#descent-reveal {
+	position: absolute; left: 50%; top: 59%; transform: translate(-50%, -50%);
+	width: min(85%, 32rem); text-align: center; padding: .7rem; pointer-events: none;
+	border: 2px solid var(--edge, #a4e4d7); border-radius: 4px;
+	background: var(--panel, #132e30); color: var(--edge, #a4e4d7);
+}
+#descent-reveal span { display: block; letter-spacing: .08em; text-transform: uppercase; font-size: .75rem; }
+#descent-reveal strong { display: block; color: #fff7ee; font: 700 clamp(1.05rem, 4.4vw, 1.85rem)/1.15 Georgia, serif; }
+#descent-reveal[data-outcome="checkpoint"] { border-style: dashed; }
+#descent-reveal:is([data-outcome="lurker"], [data-outcome="loss"]) { --edge: #ffc2bb; --panel: #401e28; }
+#descent-reveal:is([data-outcome="cap"], [data-outcome="maxWin"]) { --edge: #ffe0a3; --panel: #3d2c19; }
 @media (orientation: portrait) {
 	#stage { width: min(100vw, 56.25dvh); aspect-ratio: 9 / 16; }
 	#transcript { bottom: 14%; }
