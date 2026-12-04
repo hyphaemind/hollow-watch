@@ -70,7 +70,7 @@ All paths are under `games/hollow-watch/frontend/greybox/`.
 
 - The playable build uses no external files: textures are generated in code, symbols are inline SVG, and audio is in `frontend/greybox/audio/` (processed ElevenLabs takes, see `audio/CREDITS.md`; not cleared for real-money use).
 - Optional local art review: `npm run dev:demo` with `HOLLOW_WATCH_CC0_DIR` (CC0 PBR material pack with `materials.json`) and/or `HOLLOW_WATCH_HARBOR_DIR` (Blender harbor exports) set serves those folders at `/cc0/` and `/harbor-local/`; `materials.mjs` uses them when present and falls back to procedural materials otherwise. The portable build always uses the fallback.
-- Art masters are **not** in this repository: Blender sources and generator scripts (`assets/src/*.py`, `assets_src/`, about 81 MB) and concept art (`concept-art/`, about 10 MB) live in the owner's `stake-slot-studio` checkout under `games/hollow-watch/` (origin `hyphaemind/slot-template`), where they are untracked. `games/hollow-watch/assets/README.md` and `manifest.yaml` list them. Ask the owner for that archive if you need to re-render art.
+- Art masters: Blender generator scripts in `games/hollow-watch/assets/src/`, asset manifest in `assets/manifest.yaml`, concept art in `concept-art/`, review renders in `renders/`. The six Quixel Megascans items used by the Blender scenes are licensed third-party files and are not committed; `assets_src/megascans/README.md` lists them and explains how to restore them.
 
 ## Layout
 
@@ -78,4 +78,6 @@ All paths are under `games/hollow-watch/frontend/greybox/`.
 - `games/hollow-watch/mock/outcomes.json` — recorded books.
 - `games/hollow-watch/layout/` — camera and opening layout.
 - `games/hollow-watch/docs/`, `games/hollow-watch/design/` — brief, design spec, art direction, checkpoints.
-- `games/hollow-watch/tools/` — layout check and demo build/QA scripts.
+- `games/hollow-watch/tools/` — layout check, asset tools, demo build/QA scripts (`tools/demo/`).
+- `games/hollow-watch/math/`, `game.yaml`, `frontend/src/` — studio math (G3 calibration), title config and the studio template frontend; they need the full stake-slot-studio checkout (`hyphaemind/slot-template`) and are not used by the demo.
+- `games/hollow-watch/assets/`, `assets_src/`, `concept-art/`, `renders/` — art pipeline and references.
