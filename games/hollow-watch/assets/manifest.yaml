@@ -1,0 +1,22 @@
+# Asset manifest and licence inventory for hollow-watch.
+# Every file shipped in the frontend build or the submission folder must be listed here.
+# `studio validate` and `studio package` fail on unlisted files, missing licence data,
+# commercial_use other than true, or (for release packages) status: placeholder.
+#
+# Fields per asset:
+#   file           path relative to this game folder
+#   type           background|symbol|special-symbol|logo|cover|tile|particle|ui|spritesheet|sfx|music|font|loading
+#   resolution     WxH for images, duration (s) for audio
+#   use            where it appears in the game
+#   source         original-procedural | original-handmade | ai-generated | third-party
+#   generator      script/tool and version (procedural or AI), or the URL of a third-party source
+#   author         person or studio holding the rights
+#   license        e.g. studio-proprietary, CC0-1.0, OFL-1.1, a vendor licence id
+#   commercial_use true only when commercial use in a real-money game is documented
+#   evidence       path or URL proving the licence (required for ai-generated and third-party)
+#   optimization   raw|optimized|atlas
+#   status         placeholder|final
+#   title_specific true for creative assets owned by this title (not reusable without review)
+schema_version: 1
+game: hollow-watch
+assets: []

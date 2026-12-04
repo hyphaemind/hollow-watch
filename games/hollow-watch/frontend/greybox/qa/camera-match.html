@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Hollow Watch — H1 camera match</title>
+<style>body { margin: 0; } canvas { display: block; }</style>
+<canvas aria-label="Rasterized camera alignment markers"></canvas>
+<script type="module">
+import {
+	MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, REVISION, Scene, WebGLRenderer,
+} from 'three';
+
+window.renderMarkers = ({ camera: spec, cells, canvas: [w, h] }) => {
+	const camera = new PerspectiveCamera(spec.vfov_deg, w / h, 0.1, 100);
+	camera.position.set(...spec.position_m);
+	camera.rotation.set(MathUtils.degToRad(spec.pitch_deg), MathUtils.degToRad(spec.yaw_deg), 0, 'YXZ');
+	const [sx, sy] = spec.lens_shift_normalized;
+	camera.setViewOffset(w, h, -sx * w, -sy * h, w, h);
+
+	const scene = new Scene();
+	const canvas = document.querySelector('canvas');
+	const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+	renderer.setSize(w, h);
+	const geo = new PlaneGeometry(0.2, 0.2);
+	const byColor = new Map(Object.entries(cells).map(([id, cell], i) => {
+		const green = 32 + i * 8;
+		const mesh = new Mesh(geo, new MeshBasicMaterial({ color: 0xff0080 | (green << 8), toneMapped: false }));
+		mesh.position.set(...cell.world_center_m);
+		mesh.quaternion.copy(camera.quaternion);
+		scene.add(mesh);
+		return [green, { id, x: 0, y: 0, pixels: 0 }];
+	}));
+	renderer.render(scene, camera);
+
+	// Use the integer RGB IDs of fully covered pixels. Read the actual drawing
+	// buffer, then convert bottom-left WebGL coordinates to top-left pixel centers.
+	const gl = renderer.getContext();
+	const rgba = new Uint8Array(w * h * 4);
+	gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+	if (gl.getError() !== gl.NO_ERROR) throw new Error('WebGL marker readback failed');
+	for (let i = 0; i < rgba.length; i += 4) {
+		if (rgba[i] !== 255 || rgba[i + 2] !== 128) continue;
+		const marker = byColor.get(rgba[i + 1]);
+		if (!marker) continue;
+		const p = i / 4;
+		marker.x += p % w + 0.5;
+		marker.y += h - Math.floor(p / w) - 0.5;
+		marker.pixels++;
+	}
+	const markers = Array.from(byColor.values()).filter(m => m.pixels)
+		.map(m => ({ ...m, x: m.x / m.pixels, y: m.y / m.pixels }));
+	const debug = gl.getExtension('WEBGL_debug_renderer_info');
+	return { markers, canvas: [gl.drawingBufferWidth, gl.drawingBufferHeight], three: REVISION,
+		webgl: gl.getParameter(gl.VERSION), glRenderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) };
+};
+</script>
+</html>

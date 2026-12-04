@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Plate occlusion test</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<body>
+<script type="module">
+/**
+ * Does the plate's depth buffer actually occlude live 3D?
+ *
+ * Three probes, each with its own control, because a probe that cannot fail is worse
+ * than no probe:
+ *
+ * 1. Facade. A grey cube inside one room, straddling the edge of the opening. It must be
+ *    visible through the opening and hidden where the masonry is.
+ * 2. Room. A red cube standing 0.4 m behind whatever the packed depth says is at the
+ *    back of that room. It must be hidden by the room, not just by the facade.
+ * 3. Sky. A green cube 60 m away, on a patch of the depth pass that is FOUND to be the
+ *    clamped far value. Blender writes 1e10 where a ray hits no geometry and the pack
+ *    clamps that to the far plane, so the plate claims the sky is a surface at far_m.
+ *    The cube must still be drawn; if it is not, the sky is occluding the game.
+ * 4. Street. A blue cube below the pavement, on a patch of the depth pass in the bottom
+ *    quarter of the frame that is FOUND to carry real geometry nearer than the facade
+ *    plane. It must be hidden. Probes 1 to 3 all sample above row 422, so for three
+ *    rounds the gate could pass while the lower fifth of the frame had no depth at all
+ *    and nothing drawn there could ever be occluded by the cobbles.
+ *
+ * It also re-checks the camera on the runtime side: the plate was rendered with a
+ * Blender camera that matched the layout to a fraction of a pixel, so the live camera
+ * has to reproduce the same projection or the occlusion would be right for the wrong
+ * geometry.
+ */
+import * as T from '/three/three.module.js';
+import { loadPlate, createPlate } from '/plate.mjs';
+
+// The aspect comes from the query string, because for three rounds this constant said
+// '16x9' and the portrait pack had therefore never been looked at even once. 9x16 is the
+// narrowest supported width and the one the goal names.
+const mode = new URLSearchParams(location.search).get('mode') || '16x9';
+const layout = await (await fetch('/layout.json')).json();
+const spec = layout[mode];
+if (!spec) throw new Error(`layout has no mode ${mode}`);
+const [width, height] = spec.canvas;
+const report = { mode, canvas: spec.canvas, three: T.REVISION };
+// Planar depth of a world z, measured from the camera rather than assumed to be -z.
+// The 16x9 camera sits at z 0, which made -z and the distance identical and hid this; the
+// 9x16 camera sits at z 9, where every facade is 29.0 m away and not 20.0 m.
+const camZ = spec.camera.position_m[2];
+const planarDepthM = z => camZ - z;
+report.camera_z_m = camZ;
+
+const renderer = new T.WebGLRenderer({ antialias: false, alpha: false });
+renderer.setPixelRatio(1);
+renderer.setSize(width, height, false);
+renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.autoClear = false;
+document.body.append(renderer.domElement);
+
+const camera = new T.PerspectiveCamera(spec.camera.vfov_deg, spec.camera.aspect, 0.1, 100);
+camera.position.set(...spec.camera.position_m);
+camera.updateProjectionMatrix();
+// A lens shift translates the projected image. In clip space element (0,2) adds
+// m[8] * z_eye to x, and w is -z_eye, so ndc x gains -m[8]; the layout wants +2*sx.
+const [shiftX, shiftY] = spec.camera.lens_shift_normalized;
+camera.projectionMatrix.elements[8] = -2 * shiftX;
+camera.projectionMatrix.elements[9] = 2 * shiftY;
+camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+
+// H1 on the runtime side: every cell centre must land in its own quad.
+const toPixels = point => {
+	const ndc = new T.Vector3(...point).applyMatrix4(camera.matrixWorldInverse)
+		.applyMatrix4(camera.projectionMatrix);
+	return [((ndc.x / ndc.z === Infinity ? 0 : ndc.x) + 1) / 2 * width, (1 - ndc.y) / 2 * height];
+};
+camera.updateMatrixWorld(true);
+let worst = 0, worstCell = null;
+for (const [id, cell] of Object.entries(spec.cells)) {
+	const projected = new T.Vector3(...cell.world_center_m).project(camera);
+	const got = [(projected.x + 1) / 2 * width, (1 - projected.y) / 2 * height];
+	const xs = cell.quad.map(p => p[0]), ys = cell.quad.map(p => p[1]);
+	const want = [(Math.min(...xs) + Math.max(...xs)) / 2 * width,
+		(Math.min(...ys) + Math.max(...ys)) / 2 * height];
+	const delta = Math.hypot(got[0] - want[0], got[1] - want[1]);
+	if (delta > worst) { worst = delta; worstCell = id; }
+}
+report.camera_worst_delta_px = Number(worst.toFixed(3));
+report.camera_worst_cell = worstCell;
+
+// The plate.
+const { manifest, images } = await loadPlate('/packed', mode);
+const plate = createPlate({ T, renderer, manifest, images, size: manifest.passes.base.full });
+plate.matchCamera(camera);
+plate.setExposure(1.6);
+for (const name of Object.keys(manifest.passes)) {
+	if (name.startsWith('lamp_')) plate.setGain(name, 1);
+}
+plate.setGain('street_lamps', 1);
+plate.composite();
+report.plate_size = manifest.passes.base.full;
+report.lamp_passes = Object.keys(manifest.passes).filter(n => n.startsWith('lamp_')).length;
+
+// A grey cube inside one room, offset sideways so that part of it stands behind the
+// masonry next to the opening, and pushed back far enough that its FRONT FACE is 0.4 m
+// behind the facade plane. Both numbers are the point of the test. A 0.9 m cube on the
+// opening's centre line projected 65 px wide inside a 111 px opening while the wall
+// sample sat 89 px from the centre, so no cube pixel could reach the wall and the wall
+// sample read the bare plate whether the depth buffer occluded anything or not. And a
+// cube whose centre is 0.4 m behind the plane has its front face 0.05 m in FRONT of it,
+// measured, so it legitimately pokes through the wall and the leak it produces is not an
+// occlusion failure.
+const PROBE_SIZE_M = 1.2;
+const PROBE_OFFSET_M = 0.8;
+const PROBE_BEHIND_M = 0.4;
+const MIN_REGION_PX = 12;
+
+const probeCell = spec.cells.c2_r1;
+const cube = new T.Mesh(new T.BoxGeometry(PROBE_SIZE_M, PROBE_SIZE_M, PROBE_SIZE_M),
+	new T.MeshBasicMaterial({ color: 0x7f7f7f }));
+const [cx, cy, cz] = probeCell.world_center_m;
+cube.position.set(cx + PROBE_OFFSET_M, cy, cz - PROBE_BEHIND_M - PROBE_SIZE_M / 2);
+report.probe_front_face_m = Number((cz - PROBE_BEHIND_M).toFixed(3));
+const live = new T.Scene();
+live.add(cube);
+
+const plateScene = new T.Scene();
+plateScene.add(plate.screenMesh);
+const plateCamera = new T.Camera();
+
+// Where the cube and the opening actually land on screen, measured from the projection
+// in use rather than assumed from the cell size.
+const project = (x, y, z) => {
+	const ndc = new T.Vector3(x, y, z).project(camera);
+	return [(ndc.x + 1) / 2 * width, (1 - ndc.y) / 2 * height];
+};
+const corners = [];
+for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+	corners.push(project(cube.position.x + sx * PROBE_SIZE_M / 2,
+		cube.position.y + sy * PROBE_SIZE_M / 2,
+		cube.position.z + sz * PROBE_SIZE_M / 2));
+}
+const cubeBox = {
+	x0: Math.min(...corners.map(p => p[0])), x1: Math.max(...corners.map(p => p[0])),
+	y0: Math.min(...corners.map(p => p[1])), y1: Math.max(...corners.map(p => p[1])),
+};
+const quadX = probeCell.quad.map(p => p[0] * width);
+const quadY = probeCell.quad.map(p => p[1] * height);
+const opening = {
+	x0: Math.min(...quadX), x1: Math.max(...quadX),
+	y0: Math.min(...quadY), y1: Math.max(...quadY),
+};
+const insideSpan = [Math.max(cubeBox.x0, opening.x0), Math.min(cubeBox.x1, opening.x1)];
+const outsideSpan = [Math.max(cubeBox.x0, opening.x1), cubeBox.x1];
+const sampleY = (Math.max(cubeBox.y0, opening.y0) + Math.min(cubeBox.y1, opening.y1)) / 2;
+report.cube_px = [cubeBox.x0, cubeBox.x1, cubeBox.y0, cubeBox.y1].map(v => Number(v.toFixed(1)));
+report.opening_px = [opening.x0, opening.x1, opening.y0, opening.y1].map(v => Number(v.toFixed(1)));
+report.inside_overlap_px = Number((insideSpan[1] - insideSpan[0]).toFixed(1));
+report.outside_overlap_px = Number((outsideSpan[1] - outsideSpan[0]).toFixed(1));
+// If the cube does not straddle the opening edge there is nothing to occlude, and any
+// result below is about the bare plate rather than about occlusion.
+report.regions_measurable = report.inside_overlap_px >= MIN_REGION_PX
+	&& report.outside_overlap_px >= MIN_REGION_PX;
+const openingPx = [(insideSpan[0] + insideSpan[1]) / 2, sampleY];
+const wallPx = [(outsideSpan[0] + outsideSpan[1]) / 2, sampleY];
+// A third sample on the masonry on the OTHER side of the opening, where the cube never
+// reaches, so "was the plate drawn at all" cannot be answered by the cube's own pixels.
+const plateCheckPx = [opening.x0 - (wallPx[0] - opening.x1), sampleY];
+report.opening_sample_px = openingPx.map(v => Number(v.toFixed(1)));
+report.wall_sample_px = wallPx.map(v => Number(v.toFixed(1)));
+report.plate_check_px = plateCheckPx.map(v => Number(v.toFixed(1)));
+report.plate_check_clear_of_cube = plateCheckPx[0] < cubeBox.x0 - 4;
+
+const gl = renderer.getContext();
+const read = (x, y) => {
+	const pixel = new Uint8Array(4);
+	gl.readPixels(Math.round(x), Math.round(height - y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+	return [...pixel].slice(0, 3);
+};
+
+// The packed depth, decoded on the CPU with the manifest's own formula, so every
+// expectation below is checked against the number the plate will actually write rather
+// than against a metre value read off the Blender scene.
+const depthPass = manifest.passes.depth;
+const [plateW, plateH] = depthPass.full;
+const depthCanvas = document.createElement('canvas');
+depthCanvas.width = plateW;
+depthCanvas.height = plateH;
+const depthCtx = depthCanvas.getContext('2d', { willReadFrequently: true });
+depthCtx.drawImage(images.get('depth'), 0, 0);
+const depthBytes = depthCtx.getImageData(0, 0, plateW, plateH).data;
+const unit = new Float32Array(plateW * plateH);
+for (let i = 0; i < unit.length; i += 1) {
+	unit[i] = depthBytes[i * 4] / 256 + depthBytes[i * 4 + 1] / 65536;
+}
+const toPlate = (px, py) => [
+	Math.min(plateW - 1, Math.max(0, Math.round(px * plateW / width))),
+	Math.min(plateH - 1, Math.max(0, Math.round(py * plateH / height))),
+];
+const unitAtPx = (px, py) => { const [x, y] = toPlate(px, py); return unit[y * plateW + x]; };
+const plateDepthM = (px, py) => depthPass.near_m
+	+ unitAtPx(px, py) * (depthPass.far_m - depthPass.near_m);
+// Sanity check on the CPU decode: this pixel is the masonry beside the opening, which
+// Blender put on the 20.0 m facade plane. If a 2D canvas had altered the bytes this
+// would not land there, and every number below would be measuring the wrong thing.
+report.plate_depth_at_wall_sample_m = Number(plateDepthM(wallPx[0], wallPx[1]).toFixed(3));
+report.depth_far_m = depthPass.far_m;
+report.depth_near_m = depthPass.near_m;
+// The pack reserves the top 16-bit code for 'this ray hit no geometry'. Reading the
+// threshold out of the manifest rather than hard-coding one keeps the test and the
+// shader on the same contract; a pack that declares none is treated as having no sky
+// pixels at all, which makes the sky probe unmeasurable instead of silently passing.
+const SKY_UNIT_MIN = typeof depthPass.sky_unit_min === 'number' ? depthPass.sky_unit_min : 2;
+report.sky_unit_min = SKY_UNIT_MIN;
+report.manifest_max_geometry_unit = depthPass.max_geometry_unit ?? null;
+report.manifest_sky_pixels = depthPass.sky_pixels ?? null;
+
+// Probe 2: the room's own back wall. A cube standing BEHIND whatever the plate says is
+// at the back of this room must be hidden by it. The first_step for this round: the gate
+// only ever tested the facade, so occlusion by the room was unmeasured.
+const m5 = camera.projectionMatrix.elements[5];
+// A point at a given planar depth on the ray through one pixel. Placing the probe on the
+// ray keeps its projected centre on the pixel whose plate depth was read, which a fixed
+// world x,y would not: the ray through (x, y, -20) leaves that pixel by -23 m.
+const unprojectAtDepth = (ndcx, ndcy, metres) => {
+	const point = new T.Vector3(ndcx, ndcy, 0.5).unproject(camera);
+	const direction = point.sub(camera.position).normalize();
+	return camera.position.clone().add(direction.multiplyScalar(metres / -direction.z));
+};
+const toNdc = (px, py) => [px / width * 2 - 1, 1 - py / height * 2];
+
+const DEEP_SIZE_M = 0.5;
+const DEEP_BEHIND_M = 0.4;
+const DEEP_OFFSET_M = -0.4;
+const deepPx = project(cx + DEEP_OFFSET_M, cy, cz);
+const roomDepthM = plateDepthM(deepPx[0], deepPx[1]);
+const deepCube = new T.Mesh(new T.BoxGeometry(DEEP_SIZE_M, DEEP_SIZE_M, DEEP_SIZE_M),
+	new T.MeshBasicMaterial({ color: 0xff2020 }));
+deepCube.position.copy(unprojectAtDepth(...toNdc(deepPx[0], deepPx[1]),
+	roomDepthM + DEEP_BEHIND_M + DEEP_SIZE_M / 2));
+live.add(deepCube);
+report.room_depth_at_deep_sample_m = Number(roomDepthM.toFixed(3));
+report.deep_front_face_m = Number((roomDepthM + DEEP_BEHIND_M).toFixed(3));
+report.deep_cube_world_m = deepCube.position.toArray().map(v => Number(v.toFixed(2)));
+report.deep_sample_px = deepPx.map(v => Number(v.toFixed(1)));
+// The sample has to be looking INTO the room, not at the masonry on the facade plane,
+// or "hidden" would be the facade answering again.
+report.deep_sample_is_inside_room = roomDepthM > planarDepthM(cz) + 1
+	&& deepPx[0] > opening.x0 + 4 && deepPx[0] < opening.x1 - 4
+	&& deepPx[1] > opening.y0 + 4 && deepPx[1] < opening.y1 - 4
+	&& deepPx[0] < cubeBox.x0 - 8;
+
+// Probe 3: the sky. Blender writes 1e10 for every pixel that hits no geometry, and the
+// pack clamps that to the far plane, so the plate tells the depth buffer the sky is a
+// surface at depth_far_m. Anything a runtime puts beyond that distance would be hidden
+// by nothing at all. The sample pixel is FOUND in the packed depth rather than assumed:
+// the largest square of clamped pixels in the upper frame.
+const SKY_DEPTH_M = 60.0;
+let sky = null;
+for (const r of [28, 24, 20, 16, 12]) {
+	for (let py = r; py < plateH * 0.45 && !sky; py += 2) {
+		for (let px = r; px < plateW - r; px += 2) {
+			let solid = true;
+			for (let y = py - r; y <= py + r && solid; y += 2) {
+				for (let x = px - r; x <= px + r; x += 2) {
+					if (unit[y * plateW + x] < SKY_UNIT_MIN) { solid = false; break; }
+				}
+			}
+			if (solid && (!sky || Math.abs(px - plateW / 2) < Math.abs(sky.px - plateW / 2))) {
+				sky = { px, py, r };
+			}
+		}
+	}
+	if (sky) break;
+}
+report.sky_patch_plate = sky ? [sky.px, sky.py, sky.r] : null;
+let skyPx = null, skyCube = null;
+if (sky) {
+	const ndcx = (sky.px + 0.5) / plateW * 2 - 1;
+	const ndcy = 1 - (sky.py + 0.5) / plateH * 2;
+	// Size the cube from the measured margin of the clamped patch, so it cannot spill
+	// onto a pixel where the plate has real geometry.
+	const halfPx = 0.6 * sky.r * (height / plateH);
+	const size = 2 * SKY_DEPTH_M * (2 * halfPx / height) / m5;
+	skyCube = new T.Mesh(new T.BoxGeometry(size, size, size),
+		new T.MeshBasicMaterial({ color: 0x20ff20 }));
+	skyCube.position.copy(unprojectAtDepth(ndcx, ndcy, SKY_DEPTH_M));
+	live.add(skyCube);
+	skyPx = project(skyCube.position.x, skyCube.position.y, skyCube.position.z);
+	let allClamped = true;
+	for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+		const corner = project(skyCube.position.x + sx * size / 2,
+			skyCube.position.y + sy * size / 2, skyCube.position.z + sz * size / 2);
+		if (unitAtPx(corner[0], corner[1]) < SKY_UNIT_MIN) allClamped = false;
+	}
+	report.sky_cube_size_m = Number(size.toFixed(3));
+	report.sky_cube_world_m = skyCube.position.toArray().map(v => Number(v.toFixed(2)));
+	report.sky_cube_depth_m = Number((-skyCube.position.z).toFixed(2));
+	report.sky_sample_px = skyPx.map(v => Number(v.toFixed(1)));
+	report.sky_sample_plate_depth_m = Number(plateDepthM(skyPx[0], skyPx[1]).toFixed(3));
+	report.sky_box_all_clamped = allClamped;
+}
+
+// Probe 4: the pavement. The depth pass only earned the lower fifth of the frame in the
+// round that re-rendered it; before that, rows 422 to 539 of 540 were no-geometry across
+// their full width, so the plate wrote gl_FragDepth 1.0 there and nothing the runtime
+// drew on the street could be occluded by it. No existing probe samples below row 422,
+// which is exactly why the gate kept passing with the street missing. The patch is FOUND
+// rather than assumed: a square in the bottom quarter of the packed depth where every
+// sampled pixel is real geometry AND nearer than the facade plane, so it is the cobbles
+// and not a wall or the sky.
+const GROUND_BEHIND_M = 0.4;
+const facadePlaneM = planarDepthM(cz);
+report.facade_plane_m = Number(facadePlaneM.toFixed(3));
+// Before searching for a patch at all: does the bottom of the frame carry any depth?
+// Round 7 passed this gate at 9x16 while rows 754 to 959 of 960 were a contiguous
+// no-geometry tail, 21.5 percent of the frame height, because the search scans upward
+// from the bottom row and stops at the FIRST real square it meets, which in portrait was
+// a sliver at row 725 just above the hole. A probe satisfied by the sliver cannot fail on
+// the exact defect it was written for, so the tail is counted and published first, and
+// the search is then anchored to the lowest row that actually carries geometry rather
+// than to the bottom of the image.
+const rowHasGeometry = y => {
+	for (let x = 0; x < plateW; x += 1) {
+		if (unit[y * plateW + x] < SKY_UNIT_MIN) return true;
+	}
+	return false;
+};
+let emptyTail = 0;
+while (emptyTail < plateH && !rowHasGeometry(plateH - 1 - emptyTail)) emptyTail += 1;
+const lowestGeomRow = emptyTail < plateH ? plateH - 1 - emptyTail : null;
+// One percent of the frame height, floor 4 rows: room for an antialiased last scanline,
+// and two orders of magnitude below the 21.5 percent hole this check exists to catch.
+const GROUND_TAIL_MAX_ROWS = Math.max(4, Math.round(plateH * 0.01));
+report.ground_empty_tail_rows = emptyTail;
+report.ground_lowest_geometry_row = lowestGeomRow;
+report.ground_tail_max_rows = GROUND_TAIL_MAX_ROWS;
+report.ground_empty_tail_ok = emptyTail <= GROUND_TAIL_MAX_ROWS;
+const bandBottom = lowestGeomRow === null ? -1 : lowestGeomRow;
+let ground = null;
+for (const r of [24, 20, 16, 12]) {
+	const bandTop = Math.max(r, bandBottom - plateH * 0.25);
+	report.ground_search_band = [bandTop, bandBottom];
+	for (let py = bandBottom - r; py > bandTop && py > r && !ground; py -= 2) {
+		for (let px = r; px < plateW - r; px += 2) {
+			let ok = true, maxU = 0;
+			for (let y = py - r; y <= py + r && ok; y += 2) {
+				for (let x = px - r; x <= px + r; x += 2) {
+					const u = unit[y * plateW + x];
+					if (u >= SKY_UNIT_MIN) { ok = false; break; }
+					if (u > maxU) maxU = u;
+				}
+			}
+			if (!ok) continue;
+			const deepest = depthPass.near_m + maxU * (depthPass.far_m - depthPass.near_m);
+			if (deepest > facadePlaneM - 3) continue;
+			if (!ground || Math.abs(px - plateW / 2) < Math.abs(ground.px - plateW / 2)) {
+				ground = { px, py, r, deepest };
+			}
+		}
+	}
+	if (ground) break;
+}
+report.ground_patch_plate = ground ? [ground.px, ground.py, ground.r] : null;
+let groundPx = null;
+if (ground) {
+	const ndcx = (ground.px + 0.5) / plateW * 2 - 1;
+	const ndcy = 1 - (ground.py + 0.5) / plateH * 2;
+	const halfPx = 0.6 * ground.r * (height / plateH);
+	const frontM = ground.deepest + GROUND_BEHIND_M;
+	const size = 2 * frontM * (2 * halfPx / height) / m5;
+	const groundCube = new T.Mesh(new T.BoxGeometry(size, size, size),
+		new T.MeshBasicMaterial({ color: 0x2040ff }));
+	groundCube.position.copy(unprojectAtDepth(ndcx, ndcy, frontM + size / 2));
+	live.add(groundCube);
+	groundPx = project(groundCube.position.x, groundCube.position.y, groundCube.position.z);
+	// Every corner must project onto a pixel where the plate already holds a surface
+	// NEARER than the cube's front face, otherwise part of the cube legitimately shows
+	// and the sample would be reporting geometry rather than a depth failure.
+	let allOccluding = true;
+	for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+		const corner = project(groundCube.position.x + sx * size / 2,
+			groundCube.position.y + sy * size / 2, groundCube.position.z + sz * size / 2);
+		if (plateDepthM(corner[0], corner[1]) >= frontM) allOccluding = false;
+	}
+	report.ground_depth_at_sample_m = Number(plateDepthM(
+		(ground.px + 0.5) * width / plateW, (ground.py + 0.5) * height / plateH).toFixed(3));
+	report.ground_patch_deepest_m = Number(ground.deepest.toFixed(3));
+	report.ground_front_face_m = Number(frontM.toFixed(3));
+	report.ground_cube_size_m = Number(size.toFixed(3));
+	report.ground_cube_world_m = groundCube.position.toArray().map(v => Number(v.toFixed(2)));
+	report.ground_sample_px = groundPx.map(v => Number(v.toFixed(1)));
+	report.ground_sample_row = Math.round(ground.py + 0.5);
+	report.ground_plate_rows = plateH;
+	report.ground_nearer_than_facade = ground.deepest < facadePlaneM - 3;
+	report.ground_box_all_occluding = allOccluding;
+}
+
+// The bare plate, before any live object is drawn. This is the control for the two
+// coloured probes: if the plate itself is already red at the room sample or green at the
+// sky sample, those colour tests cannot tell a drawn cube from the picture.
+renderer.clear(true, true, true);
+renderer.render(plateScene, plateCamera);
+report.bare_sample_deep = read(deepPx[0], deepPx[1]);
+report.bare_sample_sky = skyPx ? read(skyPx[0], skyPx[1]) : null;
+report.bare_sample_ground = groundPx ? read(groundPx[0], groundPx[1]) : null;
+
+// Negative control next, so the saved screenshot is the real render. With the plate's
+// depth write masked off, nothing occludes the cube, so the wall sample MUST turn grey.
+// If it does not, the two samples are not measuring occlusion and the gate cannot fail.
+plate.screenMesh.material.depthWrite = false;
+renderer.clear(true, true, true);
+renderer.render(plateScene, plateCamera);
+renderer.render(live, camera);
+report.control_sample_wall = read(wallPx[0], wallPx[1]);
+report.control_sample_deep = read(deepPx[0], deepPx[1]);
+report.control_sample_sky = skyPx ? read(skyPx[0], skyPx[1]) : null;
+report.control_sample_ground = groundPx ? read(groundPx[0], groundPx[1]) : null;
+plate.screenMesh.material.depthWrite = true;
+
+renderer.clear(true, true, true);
+renderer.render(plateScene, plateCamera);   // colour plus gl_FragDepth
+renderer.render(live, camera);               // depth-tested against it
+report.sample_opening = read(openingPx[0], openingPx[1]);
+report.sample_wall = read(wallPx[0], wallPx[1]);
+report.sample_plate_check = read(plateCheckPx[0], plateCheckPx[1]);
+report.sample_deep = read(deepPx[0], deepPx[1]);
+report.sample_sky = skyPx ? read(skyPx[0], skyPx[1]) : null;
+report.sample_ground = groundPx ? read(groundPx[0], groundPx[1]) : null;
+
+const greyish = ([r, g, b]) => Math.abs(r - g) < 12 && Math.abs(g - b) < 12 && r > 60;
+report.cube_visible_through_opening = greyish(report.sample_opening);
+report.cube_leaks_onto_wall = greyish(report.sample_wall);
+report.control_leaks_onto_wall = greyish(report.control_sample_wall);
+// The plate must actually be on screen. A cube floating on an empty black frame passes
+// both checks above, which is how a failed screen shader once reported a clean occlusion
+// result: the wall sample was black because nothing had been drawn there at all. The
+// sample that answers this has to be a pixel the cube cannot reach, otherwise the cube
+// certifies the plate.
+const [pr, pg, pb] = report.sample_plate_check;
+report.plate_drawn = report.plate_check_clear_of_cube && pr + pg + pb > 12;
+
+// Probe 2 and 3 verdicts. Each needs its own control: the bare plate must not already
+// carry the probe's colour, and the masked render must show that the cube is at that
+// pixel at all, otherwise "hidden" could just mean "never drawn".
+const reddish = ([r, g, b]) => r > 120 && g < 80 && b < 80;
+const greenish = ([r, g, b]) => g > 120 && r < 80 && b < 80;
+report.deep_probe_measurable = Boolean(report.deep_sample_is_inside_room)
+	&& !reddish(report.bare_sample_deep) && reddish(report.control_sample_deep);
+report.deep_cube_hidden_by_room = !reddish(report.sample_deep);
+report.sky_probe_measurable = Boolean(sky) && Boolean(report.sky_box_all_clamped)
+	&& !greenish(report.bare_sample_sky) && greenish(report.control_sample_sky);
+// The sky is not a surface. A cube 60 m away against it must still be drawn.
+report.sky_cube_visible = Boolean(report.sample_sky) && greenish(report.sample_sky);
+
+// Tolerates null, because a pack whose depth pass has no street at all leaves every
+// ground sample unread. Destructuring null threw a TypeError there, so the page never
+// published its report and the gate failed as a 30 s browser timeout with an empty log
+// instead of as 'ground_probe_measurable false'. An unmeasurable probe has to report,
+// not crash, or the failure cannot be told apart from a broken harness.
+const blueish = px => Boolean(px) && px[2] > 110 && px[0] < 90 && px[1] < 90;
+report.ground_probe_measurable = Boolean(ground)
+	&& Boolean(report.ground_empty_tail_ok)
+	&& Boolean(report.ground_nearer_than_facade)
+	&& Boolean(report.ground_box_all_occluding)
+	&& !blueish(report.bare_sample_ground) && blueish(report.control_sample_ground);
+// The pavement IS a surface. A cube under it must be hidden by it.
+report.ground_cube_hidden_by_street = !blueish(report.sample_ground);
+
+report.occlusion_pass = report.plate_drawn
+	&& report.regions_measurable
+	&& report.control_leaks_onto_wall
+	&& report.cube_visible_through_opening
+	&& !report.cube_leaks_onto_wall
+	&& report.deep_probe_measurable
+	&& report.deep_cube_hidden_by_room
+	&& report.sky_probe_measurable
+	&& report.sky_cube_visible
+	&& report.ground_probe_measurable
+	&& report.ground_cube_hidden_by_street;
+
+window.__plateTest = report;
+</script>
+</body>

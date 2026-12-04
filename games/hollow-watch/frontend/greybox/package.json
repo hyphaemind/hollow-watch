@@ -1,0 +1,19 @@
+{
+	"name": "hollow-watch-greybox",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite --host 127.0.0.1 --strictPort",
+		"build": "vite build",
+		"check:layout": "node ../../tools/check-layout.mjs",
+		"check:camera": "node camera-match.mjs",
+		"test": "node --test *.test.mjs"
+	},
+	"dependencies": {
+		"three": "0.187.0"
+	},
+	"devDependencies": {
+		"playwright-core": "1.65.1",
+		"vite": "8.4.0"
+	}
+}

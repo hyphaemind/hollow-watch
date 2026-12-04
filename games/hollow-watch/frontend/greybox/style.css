@@ -1,0 +1,50 @@
+:root { color-scheme: dark; font: 15px/1.3 system-ui, sans-serif; color: #e8edf0; background: #0a1119; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: grid; place-items: center; }
+#stage { position: relative; isolation: isolate; width: min(100vw, 177.7778dvh); aspect-ratio: 16 / 9; background: #111b27; }
+#view, #glyphs, #veil { position: absolute; inset: 0; pointer-events: none; }
+#view canvas { display: block; width: 100%; height: 100%; }
+#glyphs span { position: absolute; transform: translate(-50%, -50%); min-width: 1.8em; padding-inline: .18em; text-align: center; color: #f6f0df; background: #121a25; border: 1px solid #a8a5a0; font-size: clamp(.7rem, 2.8vw, .95rem); font-weight: 750; }
+#glyphs .hit { background: #f1deb2; color: #222832; }
+#veil { opacity: 0; background: #425263; }
+#logo, #feature, #hud, #banner { position: absolute; }
+#logo { display: grid; align-content: start; gap: 2px; }
+h1 { font: 650 clamp(1rem, 3.6vw, 2rem)/1.05 Georgia, serif; margin: 0; }
+#logo span, #feature small, #hero-tag { font-size: .65rem; letter-spacing: .07em; color: #bbccd4; }
+#feature { display: grid; align-content: start; gap: 2px; text-align: end; }
+#stage[data-boss] #backend { display: none; }
+#stage[data-boss] #status { font-size: clamp(.68rem, 2.8vw, .95rem); }
+#boss-hud { background: #291c23; border: 1px solid #855653; padding: 3px; text-align: center; font-size: clamp(.66rem, 2.7vw, .85rem); font-variant-numeric: tabular-nums; }
+#boss-hp { position: relative; isolation: isolate; overflow: hidden; background: #18131b; }
+#boss-hp i { position: absolute; inset: 0 auto 0 0; z-index: -1; width: var(--trail, 0%); background: #b98249; }
+#boss-hp i + i { width: var(--hp, 0%); background: #8b3e41; }
+#boss-notes { display: flex; justify-content: space-between; gap: 3px; flex-wrap: wrap; }
+#hero-tag { position: absolute; padding: 2px 5px; background: #182431; }
+#hud { display: grid; align-content: end; gap: 4px; padding: 5px max(8px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background: #17232f; border-top: 1px solid #52626c; }
+.readouts, .controls { display: grid; align-items: center; grid-template-columns: 1.4fr .8fr 1fr; gap: 6px; }
+.controls { grid-template-columns: minmax(86px, 1.4fr) minmax(50px, .7fr) minmax(78px, 1fr) minmax(54px, .7fr); }
+[data-preview] .controls { grid-template-columns: minmax(86px, 1.4fr) minmax(78px, 1fr) minmax(54px, .7fr); }
+.readouts { font-size: clamp(.68rem, 2.8vw, .88rem); font-variant-numeric: tabular-nums; }
+.readouts span:last-child { text-align: end; }
+.readouts b { color: #eed8a5; white-space: nowrap; }
+button, select, summary { font: inherit; color: #f6efe0; min-height: 44px; background: #273745; border: 1px solid #607481; border-radius: 3px; }
+button, select { min-width: 44px; width: 100%; padding: 4px 6px; }
+button:enabled, select:enabled, summary { cursor: pointer; touch-action: manipulation; }
+button:disabled, select:disabled { opacity: .68; }
+#spin:enabled { color: #221f18; background: #e5c786; border-color: #e5c786; font-weight: 750; }
+#sound[aria-pressed="true"] { border-color: #e5c786; color: #f1dab2; }
+:focus-visible { outline: 3px solid #ffdfa1; outline-offset: 2px; }
+#banner { pointer-events: none; text-align: center; align-content: center; background: var(--win-panel, #17232fee); border: 2px solid var(--win-edge, #e7ca8e); color: var(--win-edge, #f3d598); font-size: clamp(1.3rem, 3.2vw, 2.5rem); font-variant-numeric: tabular-nums; }
+#banner:not([hidden]) { display: grid; }
+#banner[data-rank="mega"] { --win-panel: #192b30f5; --win-edge: #afd1c3; }
+#banner[data-rank="epic"] { --win-panel: #282838f5; --win-edge: #d8c2ef; }
+#banner[data-rank="max"] { --win-panel: #342419f5; --win-edge: #ffdb91; }
+#credit { position: absolute; color: #fcebba; background: #16202c; padding: .1rem .35rem; transform: translate(-50%, -130%); pointer-events: none; text-wrap: nowrap; }
+#transcript { position: absolute; right: 2%; bottom: 11%; font-size: .75rem; min-width: 9em; }
+#transcript summary { padding: 12px 6px; }
+#transcript pre { position: absolute; right: 0; bottom: 100%; margin: 0; padding: 8px; background: #182432; border: 1px solid #607481; }
+@media (orientation: portrait) {
+	#stage { width: min(100vw, 56.25dvh); aspect-ratio: 9 / 16; }
+	#transcript { bottom: 14%; }
+	#transcript pre { bottom: 0; right: calc(100% + 4px); }
+}

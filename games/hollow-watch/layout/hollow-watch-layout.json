@@ -1,0 +1,943 @@
+{
+ "_about": "Hollow Watch screen layout. Neutral wireframe, NOT art. All coordinates normalized 0..1, origin top-left, x right, y down. Boxes are [x0,y0,x1,y1]; quads are 4 points clockwise from top-left. This file is the authority for framing; concept art never overrides it.",
+ "tolerance": 0.02,
+ "rules": [
+  "Each cell's projected opening (the anchor cell_c{c}_r{r} in Blender, front face of the window or door) must land inside its quad within the tolerance at the cam_stop pose.",
+  "Hero mesh may cover at most 5 percent of any cell quad, in idle and in every aim pose.",
+  "No HUD, logo or feature bar element may overlap any cell quad, except the win banner during a win tier.",
+  "Front facade is perpendicular to the camera; side walls recede to the vanishing point.",
+  "Rows: r0 upper windows, r1 windows, r2 doors. Reel 1 = left wall (c0), reels 2 to 4 = front (c1..c3), reel 5 = right wall (c4).",
+  "Giants: H1 occupies one column over r1 and r2 (window plus door below). H2 occupies a 2x2 block on the front facade only. Their silhouette stays inside the union of their cell quads plus 10 percent.",
+  "Boss Hunt: boss bursts through the front facade, body centered on c2, bounded by the front facade box plus 15 percent above; HP bar uses feature_bar.",
+  "Minimum opening size on the smallest supported screen: 44 CSS px on the short side. Report the measured value per device.",
+  "9:16 uses a separate camera pose (cam_stop_portrait), not a crop of 16:9."
+ ],
+ "16x9": {
+  "canvas": [
+   1920,
+   1080
+  ],
+  "vanishing_point": [
+   0.53,
+   0.6
+  ],
+  "horizon_y": 0.6,
+  "hero": {
+   "bbox": [
+    0.0,
+    0.5,
+    0.24,
+    1.0
+   ],
+   "note": "right shoulder, head cropped at top of bbox, back to camera",
+   "muzzle_idle": [
+    0.25,
+    0.64
+   ]
+  },
+  "front": {
+   "facade": [
+    0.38,
+    0.12,
+    0.68,
+    0.74
+   ],
+   "cols": [
+    [
+     0.4,
+     0.46
+    ],
+    [
+     0.5,
+     0.56
+    ],
+    [
+     0.6,
+     0.66
+    ]
+   ],
+   "rows": [
+    [
+     0.22,
+     0.34
+    ],
+    [
+     0.38,
+     0.5
+    ],
+    [
+     0.55,
+     0.71
+    ]
+   ]
+  },
+  "left": {
+   "near_x": 0.28,
+   "far_x": 0.36,
+   "open_near_x": 0.285,
+   "open_far_x": 0.355,
+   "rows_near": [
+    [
+     0.12,
+     0.28
+    ],
+    [
+     0.34,
+     0.5
+    ],
+    [
+     0.56,
+     0.78
+    ]
+   ]
+  },
+  "right": {
+   "near_x": 0.78,
+   "far_x": 0.7,
+   "open_near_x": 0.775,
+   "open_far_x": 0.705,
+   "rows_near": [
+    [
+     0.12,
+     0.28
+    ],
+    [
+     0.34,
+     0.5
+    ],
+    [
+     0.56,
+     0.78
+    ]
+   ]
+  },
+  "ui": {
+   "logo": [
+    0.02,
+    0.02,
+    0.2,
+    0.08
+   ],
+   "feature_bar": [
+    0.4,
+    0.02,
+    0.8,
+    0.08
+   ],
+   "win_banner": [
+    0.3,
+    0.35,
+    0.76,
+    0.55
+   ],
+   "hud": [
+    0.3,
+    0.9,
+    1.0,
+    1.0
+   ],
+   "safe": [
+    0.05,
+    0.05,
+    0.95,
+    0.88
+   ]
+  },
+  "cells": {
+   "c0_r0": {
+    "reel": 1,
+    "row": 1,
+    "quad": [
+     [
+      0.285,
+      0.1296
+     ],
+     [
+      0.355,
+      0.264
+     ],
+     [
+      0.355,
+      0.376
+     ],
+     [
+      0.285,
+      0.2864
+     ]
+    ]
+   },
+   "c0_r1": {
+    "reel": 1,
+    "row": 2,
+    "quad": [
+     [
+      0.285,
+      0.3452
+     ],
+     [
+      0.355,
+      0.418
+     ],
+     [
+      0.355,
+      0.53
+     ],
+     [
+      0.285,
+      0.502
+     ]
+    ]
+   },
+   "c0_r2": {
+    "reel": 1,
+    "row": 3,
+    "quad": [
+     [
+      0.285,
+      0.5608
+     ],
+     [
+      0.355,
+      0.572
+     ],
+     [
+      0.355,
+      0.726
+     ],
+     [
+      0.285,
+      0.7764
+     ]
+    ]
+   },
+   "c1_r0": {
+    "reel": 2,
+    "row": 1,
+    "quad": [
+     [
+      0.4,
+      0.22
+     ],
+     [
+      0.46,
+      0.22
+     ],
+     [
+      0.46,
+      0.34
+     ],
+     [
+      0.4,
+      0.34
+     ]
+    ]
+   },
+   "c1_r1": {
+    "reel": 2,
+    "row": 2,
+    "quad": [
+     [
+      0.4,
+      0.38
+     ],
+     [
+      0.46,
+      0.38
+     ],
+     [
+      0.46,
+      0.5
+     ],
+     [
+      0.4,
+      0.5
+     ]
+    ]
+   },
+   "c1_r2": {
+    "reel": 2,
+    "row": 3,
+    "quad": [
+     [
+      0.4,
+      0.55
+     ],
+     [
+      0.46,
+      0.55
+     ],
+     [
+      0.46,
+      0.71
+     ],
+     [
+      0.4,
+      0.71
+     ]
+    ]
+   },
+   "c2_r0": {
+    "reel": 3,
+    "row": 1,
+    "quad": [
+     [
+      0.5,
+      0.22
+     ],
+     [
+      0.56,
+      0.22
+     ],
+     [
+      0.56,
+      0.34
+     ],
+     [
+      0.5,
+      0.34
+     ]
+    ]
+   },
+   "c2_r1": {
+    "reel": 3,
+    "row": 2,
+    "quad": [
+     [
+      0.5,
+      0.38
+     ],
+     [
+      0.56,
+      0.38
+     ],
+     [
+      0.56,
+      0.5
+     ],
+     [
+      0.5,
+      0.5
+     ]
+    ]
+   },
+   "c2_r2": {
+    "reel": 3,
+    "row": 3,
+    "quad": [
+     [
+      0.5,
+      0.55
+     ],
+     [
+      0.56,
+      0.55
+     ],
+     [
+      0.56,
+      0.71
+     ],
+     [
+      0.5,
+      0.71
+     ]
+    ]
+   },
+   "c3_r0": {
+    "reel": 4,
+    "row": 1,
+    "quad": [
+     [
+      0.6,
+      0.22
+     ],
+     [
+      0.66,
+      0.22
+     ],
+     [
+      0.66,
+      0.34
+     ],
+     [
+      0.6,
+      0.34
+     ]
+    ]
+   },
+   "c3_r1": {
+    "reel": 4,
+    "row": 2,
+    "quad": [
+     [
+      0.6,
+      0.38
+     ],
+     [
+      0.66,
+      0.38
+     ],
+     [
+      0.66,
+      0.5
+     ],
+     [
+      0.6,
+      0.5
+     ]
+    ]
+   },
+   "c3_r2": {
+    "reel": 4,
+    "row": 3,
+    "quad": [
+     [
+      0.6,
+      0.55
+     ],
+     [
+      0.66,
+      0.55
+     ],
+     [
+      0.66,
+      0.71
+     ],
+     [
+      0.6,
+      0.71
+     ]
+    ]
+   },
+   "c4_r0": {
+    "reel": 5,
+    "row": 1,
+    "quad": [
+     [
+      0.775,
+      0.1296
+     ],
+     [
+      0.705,
+      0.264
+     ],
+     [
+      0.705,
+      0.376
+     ],
+     [
+      0.775,
+      0.2864
+     ]
+    ]
+   },
+   "c4_r1": {
+    "reel": 5,
+    "row": 2,
+    "quad": [
+     [
+      0.775,
+      0.3452
+     ],
+     [
+      0.705,
+      0.418
+     ],
+     [
+      0.705,
+      0.53
+     ],
+     [
+      0.775,
+      0.502
+     ]
+    ]
+   },
+   "c4_r2": {
+    "reel": 5,
+    "row": 3,
+    "quad": [
+     [
+      0.775,
+      0.5608
+     ],
+     [
+      0.705,
+      0.572
+     ],
+     [
+      0.705,
+      0.726
+     ],
+     [
+      0.775,
+      0.7764
+     ]
+    ]
+   }
+  }
+ },
+ "9x16": {
+  "canvas": [
+   1080,
+   1920
+  ],
+  "vanishing_point": [
+   0.5,
+   0.52
+  ],
+  "horizon_y": 0.52,
+  "hero": {
+   "bbox": [
+    0.0,
+    0.64,
+    0.32,
+    0.86
+   ],
+   "note": "right shoulder, cropped by HUD at bottom",
+   "muzzle_idle": [
+    0.3,
+    0.68
+   ]
+  },
+  "front": {
+   "facade": [
+    0.24,
+    0.27,
+    0.76,
+    0.63
+   ],
+   "cols": [
+    [
+     0.27,
+     0.39
+    ],
+    [
+     0.44,
+     0.56
+    ],
+    [
+     0.61,
+     0.73
+    ]
+   ],
+   "rows": [
+    [
+     0.31,
+     0.39
+    ],
+    [
+     0.42,
+     0.5
+    ],
+    [
+     0.53,
+     0.62
+    ]
+   ]
+  },
+  "left": {
+   "near_x": 0.03,
+   "far_x": 0.22,
+   "open_near_x": 0.04,
+   "open_far_x": 0.21,
+   "rows_near": [
+    [
+     0.2,
+     0.3
+    ],
+    [
+     0.34,
+     0.44
+    ],
+    [
+     0.48,
+     0.6
+    ]
+   ]
+  },
+  "right": {
+   "near_x": 0.97,
+   "far_x": 0.78,
+   "open_near_x": 0.96,
+   "open_far_x": 0.79,
+   "rows_near": [
+    [
+     0.2,
+     0.3
+    ],
+    [
+     0.34,
+     0.44
+    ],
+    [
+     0.48,
+     0.6
+    ]
+   ]
+  },
+  "ui": {
+   "logo": [
+    0.04,
+    0.01,
+    0.4,
+    0.07
+   ],
+   "feature_bar": [
+    0.44,
+    0.01,
+    0.96,
+    0.07
+   ],
+   "win_banner": [
+    0.08,
+    0.36,
+    0.92,
+    0.5
+   ],
+   "hud": [
+    0.0,
+    0.86,
+    1.0,
+    1.0
+   ],
+   "safe": [
+    0.02,
+    0.04,
+    0.98,
+    0.86
+   ]
+  },
+  "cells": {
+   "c0_r0": {
+    "reel": 1,
+    "row": 1,
+    "quad": [
+     [
+      0.04,
+      0.2068
+     ],
+     [
+      0.21,
+      0.3226
+     ],
+     [
+      0.21,
+      0.3843
+     ],
+     [
+      0.04,
+      0.3047
+     ]
+    ]
+   },
+   "c0_r1": {
+    "reel": 1,
+    "row": 2,
+    "quad": [
+     [
+      0.04,
+      0.3438
+     ],
+     [
+      0.21,
+      0.4089
+     ],
+     [
+      0.21,
+      0.4706
+     ],
+     [
+      0.04,
+      0.4417
+     ]
+    ]
+   },
+   "c0_r2": {
+    "reel": 1,
+    "row": 3,
+    "quad": [
+     [
+      0.04,
+      0.4809
+     ],
+     [
+      0.21,
+      0.4953
+     ],
+     [
+      0.21,
+      0.5694
+     ],
+     [
+      0.04,
+      0.5983
+     ]
+    ]
+   },
+   "c1_r0": {
+    "reel": 2,
+    "row": 1,
+    "quad": [
+     [
+      0.27,
+      0.31
+     ],
+     [
+      0.39,
+      0.31
+     ],
+     [
+      0.39,
+      0.39
+     ],
+     [
+      0.27,
+      0.39
+     ]
+    ]
+   },
+   "c1_r1": {
+    "reel": 2,
+    "row": 2,
+    "quad": [
+     [
+      0.27,
+      0.42
+     ],
+     [
+      0.39,
+      0.42
+     ],
+     [
+      0.39,
+      0.5
+     ],
+     [
+      0.27,
+      0.5
+     ]
+    ]
+   },
+   "c1_r2": {
+    "reel": 2,
+    "row": 3,
+    "quad": [
+     [
+      0.27,
+      0.53
+     ],
+     [
+      0.39,
+      0.53
+     ],
+     [
+      0.39,
+      0.62
+     ],
+     [
+      0.27,
+      0.62
+     ]
+    ]
+   },
+   "c2_r0": {
+    "reel": 3,
+    "row": 1,
+    "quad": [
+     [
+      0.44,
+      0.31
+     ],
+     [
+      0.56,
+      0.31
+     ],
+     [
+      0.56,
+      0.39
+     ],
+     [
+      0.44,
+      0.39
+     ]
+    ]
+   },
+   "c2_r1": {
+    "reel": 3,
+    "row": 2,
+    "quad": [
+     [
+      0.44,
+      0.42
+     ],
+     [
+      0.56,
+      0.42
+     ],
+     [
+      0.56,
+      0.5
+     ],
+     [
+      0.44,
+      0.5
+     ]
+    ]
+   },
+   "c2_r2": {
+    "reel": 3,
+    "row": 3,
+    "quad": [
+     [
+      0.44,
+      0.53
+     ],
+     [
+      0.56,
+      0.53
+     ],
+     [
+      0.56,
+      0.62
+     ],
+     [
+      0.44,
+      0.62
+     ]
+    ]
+   },
+   "c3_r0": {
+    "reel": 4,
+    "row": 1,
+    "quad": [
+     [
+      0.61,
+      0.31
+     ],
+     [
+      0.73,
+      0.31
+     ],
+     [
+      0.73,
+      0.39
+     ],
+     [
+      0.61,
+      0.39
+     ]
+    ]
+   },
+   "c3_r1": {
+    "reel": 4,
+    "row": 2,
+    "quad": [
+     [
+      0.61,
+      0.42
+     ],
+     [
+      0.73,
+      0.42
+     ],
+     [
+      0.73,
+      0.5
+     ],
+     [
+      0.61,
+      0.5
+     ]
+    ]
+   },
+   "c3_r2": {
+    "reel": 4,
+    "row": 3,
+    "quad": [
+     [
+      0.61,
+      0.53
+     ],
+     [
+      0.73,
+      0.53
+     ],
+     [
+      0.73,
+      0.62
+     ],
+     [
+      0.61,
+      0.62
+     ]
+    ]
+   },
+   "c4_r0": {
+    "reel": 5,
+    "row": 1,
+    "quad": [
+     [
+      0.96,
+      0.2068
+     ],
+     [
+      0.79,
+      0.3226
+     ],
+     [
+      0.79,
+      0.3843
+     ],
+     [
+      0.96,
+      0.3047
+     ]
+    ]
+   },
+   "c4_r1": {
+    "reel": 5,
+    "row": 2,
+    "quad": [
+     [
+      0.96,
+      0.3438
+     ],
+     [
+      0.79,
+      0.4089
+     ],
+     [
+      0.79,
+      0.4706
+     ],
+     [
+      0.96,
+      0.4417
+     ]
+    ]
+   },
+   "c4_r2": {
+    "reel": 5,
+    "row": 3,
+    "quad": [
+     [
+      0.96,
+      0.4809
+     ],
+     [
+      0.79,
+      0.4953
+     ],
+     [
+      0.79,
+      0.5694
+     ],
+     [
+      0.96,
+      0.5983
+     ]
+    ]
+   }
+  }
+ }
+}

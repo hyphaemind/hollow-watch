@@ -1,0 +1,1471 @@
+{
+ "_about": "Hollow Watch layout v2 (physically correct). Generated from a real 3D scene: 5 terraced houses on a gently curved (crescent) street, one house per reel, projected through the real camera. Build the 3D scene from the meters in 'houses' and 'cells.world_center_m'; the normalized quads are the result to verify, not something to fit geometry to. Normalized coords 0..1, origin top-left.",
+ "version": 2,
+ "tolerance": 0.015,
+ "rules": [
+  "Build geometry in meters exactly as given, then place the camera as given. Never rotate, scale or shear walls to hit a quad. If a quad misses, fix the camera or report it.",
+  "One house per reel. Rows: r0 dormer in the roof, r1 first floor window, r2 street door. Openings are 1.3 to 1.5 m wide (harbor shop and warehouse fronts).",
+  "Houses differ in material and trim (brick, timber, plaster, tarred plank, stone) but share eave height so the rows line up.",
+  "Monsters may lean out up to 40 percent beyond their opening, never into a neighbor opening.",
+  "Every screen corner carries scenery (see 'fill'), never flat sky or void.",
+  "No HUD element overlaps an opening; the win banner may, only during win tiers."
+ ],
+ "16x9": {
+  "camera": {
+   "position_m": [
+    0,
+    1.7,
+    0
+   ],
+   "pitch_deg": 0,
+   "yaw_deg": 0,
+   "vfov_deg": 40,
+   "aspect": 1.7778,
+   "lens_shift_normalized": [
+    0.07,
+    0.1
+   ],
+   "lens_shift_note": "shift the image, not the camera: keeps verticals vertical. Three.js: camera.setViewOffset(fullW, fullH, -shiftX*fullW, shiftY*fullH, fullW, fullH) or equivalent projection matrix offset; verify sign against the installed version"
+  },
+  "street": {
+   "type": "crescent",
+   "radius_m": 20,
+   "house_step_deg": 10,
+   "yaw0_deg": 0,
+   "arc_center_m": [
+    0,
+    0,
+    0
+   ]
+  },
+  "horizon_y": 0.6,
+  "houses": [
+   {
+    "reel": 1,
+    "center_m": [
+     -6.84,
+     0,
+     -18.79
+    ],
+    "yaw_deg": 20.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.21,
+      0.7283
+     ],
+     [
+      0.21,
+      0.2452
+     ],
+     [
+      0.2888,
+      0.0518
+     ],
+     [
+      0.3627,
+      0.267
+     ],
+     [
+      0.3627,
+      0.7204
+     ]
+    ]
+   },
+   {
+    "reel": 2,
+    "center_m": [
+     -3.47,
+     0,
+     -19.7
+    ],
+    "yaw_deg": 10.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.3632,
+      0.7204
+     ],
+     [
+      0.3632,
+      0.2671
+     ],
+     [
+      0.4337,
+      0.0769
+     ],
+     [
+      0.5021,
+      0.2772
+     ],
+     [
+      0.5021,
+      0.7168
+     ]
+    ]
+   },
+   {
+    "reel": 3,
+    "center_m": [
+     0.0,
+     0,
+     -20.0
+    ],
+    "yaw_deg": -0.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.5027,
+      0.7168
+     ],
+     [
+      0.5027,
+      0.2772
+     ],
+     [
+      0.57,
+      0.0848
+     ],
+     [
+      0.6373,
+      0.2772
+     ],
+     [
+      0.6373,
+      0.7168
+     ]
+    ]
+   },
+   {
+    "reel": 4,
+    "center_m": [
+     3.47,
+     0,
+     -19.7
+    ],
+    "yaw_deg": -10.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.6379,
+      0.7168
+     ],
+     [
+      0.6379,
+      0.2772
+     ],
+     [
+      0.7063,
+      0.0769
+     ],
+     [
+      0.7768,
+      0.2671
+     ],
+     [
+      0.7768,
+      0.7204
+     ]
+    ]
+   },
+   {
+    "reel": 5,
+    "center_m": [
+     6.84,
+     0,
+     -18.79
+    ],
+    "yaw_deg": -20.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.7773,
+      0.7204
+     ],
+     [
+      0.7773,
+      0.267
+     ],
+     [
+      0.8513,
+      0.0518
+     ],
+     [
+      0.93,
+      0.2452
+     ],
+     [
+      0.93,
+      0.7283
+     ]
+    ]
+   }
+  ],
+  "cells": {
+   "c0_r0": {
+    "reel": 1,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     -6.84,
+     7.3,
+     -18.79
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.26,
+      0.134
+     ],
+     [
+      0.3169,
+      0.1449
+     ],
+     [
+      0.3169,
+      0.246
+     ],
+     [
+      0.26,
+      0.2375
+     ]
+    ]
+   },
+   "c0_r1": {
+    "reel": 1,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     -6.84,
+     4.3,
+     -18.79
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.2555,
+      0.3406
+     ],
+     [
+      0.3211,
+      0.3476
+     ],
+     [
+      0.3211,
+      0.4774
+     ],
+     [
+      0.2555,
+      0.474
+     ]
+    ]
+   },
+   "c0_r2": {
+    "reel": 1,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     -6.84,
+     1.4,
+     -18.79
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.2555,
+      0.5296
+     ],
+     [
+      0.3211,
+      0.5315
+     ],
+     [
+      0.3211,
+      0.7118
+     ],
+     [
+      0.2555,
+      0.7149
+     ]
+    ]
+   },
+   "c1_r0": {
+    "reel": 2,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     -3.47,
+     7.3,
+     -19.7
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.4077,
+      0.1581
+     ],
+     [
+      0.4595,
+      0.1631
+     ],
+     [
+      0.4595,
+      0.2602
+     ],
+     [
+      0.4077,
+      0.2563
+     ]
+    ]
+   },
+   "c1_r1": {
+    "reel": 2,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     -3.47,
+     4.3,
+     -19.7
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.4037,
+      0.3543
+     ],
+     [
+      0.4634,
+      0.3575
+     ],
+     [
+      0.4634,
+      0.4822
+     ],
+     [
+      0.4037,
+      0.4806
+     ]
+    ]
+   },
+   "c1_r2": {
+    "reel": 2,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     -3.47,
+     1.4,
+     -19.7
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.4037,
+      0.5333
+     ],
+     [
+      0.4634,
+      0.5342
+     ],
+     [
+      0.4634,
+      0.7074
+     ],
+     [
+      0.4037,
+      0.7088
+     ]
+    ]
+   },
+   "c2_r0": {
+    "reel": 3,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     0.0,
+     7.3,
+     -20.0
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.5449,
+      0.1673
+     ],
+     [
+      0.5951,
+      0.1673
+     ],
+     [
+      0.5951,
+      0.2634
+     ],
+     [
+      0.5449,
+      0.2634
+     ]
+    ]
+   },
+   "c2_r1": {
+    "reel": 3,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     0.0,
+     4.3,
+     -20.0
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.541,
+      0.3596
+     ],
+     [
+      0.599,
+      0.3596
+     ],
+     [
+      0.599,
+      0.4832
+     ],
+     [
+      0.541,
+      0.4832
+     ]
+    ]
+   },
+   "c2_r2": {
+    "reel": 3,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     0.0,
+     1.4,
+     -20.0
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.541,
+      0.5347
+     ],
+     [
+      0.599,
+      0.5347
+     ],
+     [
+      0.599,
+      0.7065
+     ],
+     [
+      0.541,
+      0.7065
+     ]
+    ]
+   },
+   "c3_r0": {
+    "reel": 4,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     3.47,
+     7.3,
+     -19.7
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.6805,
+      0.1631
+     ],
+     [
+      0.7323,
+      0.1581
+     ],
+     [
+      0.7323,
+      0.2563
+     ],
+     [
+      0.6805,
+      0.2602
+     ]
+    ]
+   },
+   "c3_r1": {
+    "reel": 4,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     3.47,
+     4.3,
+     -19.7
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.6766,
+      0.3575
+     ],
+     [
+      0.7363,
+      0.3543
+     ],
+     [
+      0.7363,
+      0.4806
+     ],
+     [
+      0.6766,
+      0.4822
+     ]
+    ]
+   },
+   "c3_r2": {
+    "reel": 4,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     3.47,
+     1.4,
+     -19.7
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.6766,
+      0.5342
+     ],
+     [
+      0.7363,
+      0.5333
+     ],
+     [
+      0.7363,
+      0.7088
+     ],
+     [
+      0.6766,
+      0.7074
+     ]
+    ]
+   },
+   "c4_r0": {
+    "reel": 5,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     6.84,
+     7.3,
+     -18.79
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.8231,
+      0.1449
+     ],
+     [
+      0.88,
+      0.134
+     ],
+     [
+      0.88,
+      0.2375
+     ],
+     [
+      0.8231,
+      0.246
+     ]
+    ]
+   },
+   "c4_r1": {
+    "reel": 5,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     6.84,
+     4.3,
+     -18.79
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.8189,
+      0.3476
+     ],
+     [
+      0.8845,
+      0.3406
+     ],
+     [
+      0.8845,
+      0.474
+     ],
+     [
+      0.8189,
+      0.4774
+     ]
+    ]
+   },
+   "c4_r2": {
+    "reel": 5,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     6.84,
+     1.4,
+     -18.79
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.8189,
+      0.5315
+     ],
+     [
+      0.8845,
+      0.5296
+     ],
+     [
+      0.8845,
+      0.7149
+     ],
+     [
+      0.8189,
+      0.7118
+     ]
+    ]
+   }
+  },
+  "canvas": [
+   1920,
+   1080
+  ],
+  "hero": {
+   "bbox": [
+    0.0,
+    0.5,
+    0.24,
+    1.0
+   ],
+   "muzzle_idle": [
+    0.25,
+    0.64
+   ],
+   "world_m": "hero root 0.9 m ahead of camera, 0.35 m left; camera behind right shoulder"
+  },
+  "ui": {
+   "logo": [
+    0.02,
+    0.02,
+    0.2,
+    0.08
+   ],
+   "feature_bar": [
+    0.4,
+    0.02,
+    0.8,
+    0.08
+   ],
+   "win_banner": [
+    0.3,
+    0.33,
+    0.8,
+    0.53
+   ],
+   "hud": [
+    0.3,
+    0.9,
+    1.0,
+    1.0
+   ],
+   "safe": [
+    0.05,
+    0.05,
+    0.95,
+    0.88
+   ]
+  },
+  "fill": {
+   "top": "rooftops, chimneys, gable ends, sky with moon glow back-right, mist",
+   "left": "hero, a foreground gas lamp post or building corner cutting the frame edge",
+   "right": "street bending away into fog, a hanging shop sign or eave overhang entering frame",
+   "bottom": "wet cobbles, puddles reflecting lit windows, curb line, debris"
+  }
+ },
+ "9x16": {
+  "camera": {
+   "position_m": [
+    0,
+    2.5,
+    9
+   ],
+   "pitch_deg": 0,
+   "yaw_deg": 0,
+   "vfov_deg": 55,
+   "aspect": 0.5625,
+   "lens_shift_normalized": [
+    0,
+    0.03
+   ],
+   "lens_shift_note": "shift the image, not the camera: keeps verticals vertical. Three.js: camera.setViewOffset(fullW, fullH, -shiftX*fullW, shiftY*fullH, fullW, fullH) or equivalent projection matrix offset; verify sign against the installed version"
+  },
+  "street": {
+   "type": "crescent",
+   "radius_m": 20,
+   "house_step_deg": 10,
+   "yaw0_deg": 0,
+   "arc_center_m": [
+    0,
+    0,
+    0
+   ]
+  },
+  "horizon_y": 0.5308,
+  "houses": [
+   {
+    "reel": 1,
+    "center_m": [
+     -6.84,
+     0,
+     -18.79
+    ],
+    "yaw_deg": 20.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      -0.0323,
+      0.6183
+     ],
+     [
+      -0.0323,
+      0.3923
+     ],
+     [
+      0.0798,
+      0.2985
+     ],
+     [
+      0.1871,
+      0.3981
+     ],
+     [
+      0.1871,
+      0.6146
+     ]
+    ]
+   },
+   {
+    "reel": 2,
+    "center_m": [
+     -3.47,
+     0,
+     -19.7
+    ],
+    "yaw_deg": 10.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.1879,
+      0.6146
+     ],
+     [
+      0.1879,
+      0.3981
+     ],
+     [
+      0.2933,
+      0.3057
+     ],
+     [
+      0.3966,
+      0.4008
+     ],
+     [
+      0.3966,
+      0.6128
+     ]
+    ]
+   },
+   {
+    "reel": 3,
+    "center_m": [
+     0.0,
+     0,
+     -20.0
+    ],
+    "yaw_deg": -0.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.3974,
+      0.6128
+     ],
+     [
+      0.3974,
+      0.4008
+     ],
+     [
+      0.5,
+      0.3081
+     ],
+     [
+      0.6026,
+      0.4008
+     ],
+     [
+      0.6026,
+      0.6128
+     ]
+    ]
+   },
+   {
+    "reel": 4,
+    "center_m": [
+     3.47,
+     0,
+     -19.7
+    ],
+    "yaw_deg": -10.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.6034,
+      0.6128
+     ],
+     [
+      0.6034,
+      0.4008
+     ],
+     [
+      0.7067,
+      0.3057
+     ],
+     [
+      0.8121,
+      0.3981
+     ],
+     [
+      0.8121,
+      0.6146
+     ]
+    ]
+   },
+   {
+    "reel": 5,
+    "center_m": [
+     6.84,
+     0,
+     -18.79
+    ],
+    "yaw_deg": -20.0,
+    "width_m": 3.49,
+    "outline": [
+     [
+      0.8129,
+      0.6146
+     ],
+     [
+      0.8129,
+      0.3981
+     ],
+     [
+      0.9202,
+      0.2985
+     ],
+     [
+      1.0323,
+      0.3923
+     ],
+     [
+      1.0323,
+      0.6183
+     ]
+    ]
+   }
+  ],
+  "cells": {
+   "c0_r0": {
+    "reel": 1,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     -6.84,
+     7.3,
+     -18.79
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.0385,
+      0.3384
+     ],
+     [
+      0.1203,
+      0.3414
+     ],
+     [
+      0.1203,
+      0.3894
+     ],
+     [
+      0.0385,
+      0.3872
+     ]
+    ]
+   },
+   "c0_r1": {
+    "reel": 1,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     -6.84,
+     4.3,
+     -18.79
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.0321,
+      0.4358
+     ],
+     [
+      0.1265,
+      0.4375
+     ],
+     [
+      0.1265,
+      0.4992
+     ],
+     [
+      0.0321,
+      0.4986
+     ]
+    ]
+   },
+   "c0_r2": {
+    "reel": 1,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     -6.84,
+     1.4,
+     -18.79
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.0321,
+      0.5248
+     ],
+     [
+      0.1265,
+      0.5249
+     ],
+     [
+      0.1265,
+      0.6105
+     ],
+     [
+      0.0321,
+      0.612
+     ]
+    ]
+   },
+   "c1_r0": {
+    "reel": 2,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     -3.47,
+     7.3,
+     -19.7
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.2543,
+      0.3452
+     ],
+     [
+      0.3321,
+      0.3466
+     ],
+     [
+      0.3321,
+      0.3933
+     ],
+     [
+      0.2543,
+      0.3922
+     ]
+    ]
+   },
+   "c1_r1": {
+    "reel": 2,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     -3.47,
+     4.3,
+     -19.7
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.2483,
+      0.4392
+     ],
+     [
+      0.338,
+      0.44
+     ],
+     [
+      0.338,
+      0.5
+     ],
+     [
+      0.2483,
+      0.4997
+     ]
+    ]
+   },
+   "c1_r2": {
+    "reel": 2,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     -3.47,
+     1.4,
+     -19.7
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.2483,
+      0.525
+     ],
+     [
+      0.338,
+      0.525
+     ],
+     [
+      0.338,
+      0.6083
+     ],
+     [
+      0.2483,
+      0.609
+     ]
+    ]
+   },
+   "c2_r0": {
+    "reel": 3,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     0.0,
+     7.3,
+     -20.0
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.4617,
+      0.3478
+     ],
+     [
+      0.5383,
+      0.3478
+     ],
+     [
+      0.5383,
+      0.3942
+     ],
+     [
+      0.4617,
+      0.3942
+     ]
+    ]
+   },
+   "c2_r1": {
+    "reel": 3,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     0.0,
+     4.3,
+     -20.0
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.4558,
+      0.4406
+     ],
+     [
+      0.5442,
+      0.4406
+     ],
+     [
+      0.5442,
+      0.5002
+     ],
+     [
+      0.4558,
+      0.5002
+     ]
+    ]
+   },
+   "c2_r2": {
+    "reel": 3,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     0.0,
+     1.4,
+     -20.0
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.4558,
+      0.525
+     ],
+     [
+      0.5442,
+      0.525
+     ],
+     [
+      0.5442,
+      0.6078
+     ],
+     [
+      0.4558,
+      0.6078
+     ]
+    ]
+   },
+   "c3_r0": {
+    "reel": 4,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     3.47,
+     7.3,
+     -19.7
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.6679,
+      0.3466
+     ],
+     [
+      0.7457,
+      0.3452
+     ],
+     [
+      0.7457,
+      0.3922
+     ],
+     [
+      0.6679,
+      0.3933
+     ]
+    ]
+   },
+   "c3_r1": {
+    "reel": 4,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     3.47,
+     4.3,
+     -19.7
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.662,
+      0.44
+     ],
+     [
+      0.7517,
+      0.4392
+     ],
+     [
+      0.7517,
+      0.4997
+     ],
+     [
+      0.662,
+      0.5
+     ]
+    ]
+   },
+   "c3_r2": {
+    "reel": 4,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     3.47,
+     1.4,
+     -19.7
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.662,
+      0.525
+     ],
+     [
+      0.7517,
+      0.525
+     ],
+     [
+      0.7517,
+      0.609
+     ],
+     [
+      0.662,
+      0.6083
+     ]
+    ]
+   },
+   "c4_r0": {
+    "reel": 5,
+    "row": 1,
+    "kind": "dormer",
+    "world_center_m": [
+     6.84,
+     7.3,
+     -18.79
+    ],
+    "size_m": [
+     1.3,
+     1.4
+    ],
+    "quad": [
+     [
+      0.8797,
+      0.3414
+     ],
+     [
+      0.9615,
+      0.3384
+     ],
+     [
+      0.9615,
+      0.3872
+     ],
+     [
+      0.8797,
+      0.3894
+     ]
+    ]
+   },
+   "c4_r1": {
+    "reel": 5,
+    "row": 2,
+    "kind": "window",
+    "world_center_m": [
+     6.84,
+     4.3,
+     -18.79
+    ],
+    "size_m": [
+     1.5,
+     1.8
+    ],
+    "quad": [
+     [
+      0.8735,
+      0.4375
+     ],
+     [
+      0.9679,
+      0.4358
+     ],
+     [
+      0.9679,
+      0.4986
+     ],
+     [
+      0.8735,
+      0.4992
+     ]
+    ]
+   },
+   "c4_r2": {
+    "reel": 5,
+    "row": 3,
+    "kind": "door",
+    "world_center_m": [
+     6.84,
+     1.4,
+     -18.79
+    ],
+    "size_m": [
+     1.5,
+     2.5
+    ],
+    "quad": [
+     [
+      0.8735,
+      0.5249
+     ],
+     [
+      0.9679,
+      0.5248
+     ],
+     [
+      0.9679,
+      0.612
+     ],
+     [
+      0.8735,
+      0.6105
+     ]
+    ]
+   }
+  },
+  "canvas": [
+   1080,
+   1920
+  ],
+  "hero": {
+   "bbox": [
+    0.0,
+    0.64,
+    0.34,
+    0.87
+   ],
+   "muzzle_idle": [
+    0.32,
+    0.68
+   ],
+   "world_m": "same rig, cam_stop_portrait sits 9 m further back and 0.8 m higher"
+  },
+  "ui": {
+   "logo": [
+    0.04,
+    0.015,
+    0.4,
+    0.07
+   ],
+   "feature_bar": [
+    0.44,
+    0.015,
+    0.96,
+    0.07
+   ],
+   "win_banner": [
+    0.06,
+    0.38,
+    0.94,
+    0.54
+   ],
+   "hud": [
+    0.0,
+    0.87,
+    1.0,
+    1.0
+   ],
+   "safe": [
+    0.03,
+    0.04,
+    0.97,
+    0.87
+   ]
+  },
+  "fill": {
+   "top": "tall band of rooftops, chimneys, sky and moon, logo and feature bar sit here",
+   "left": "foreground building corner and lamp post",
+   "right": "street bends into fog",
+   "bottom": "long stretch of wet street between hero and houses"
+  }
+ }
+}

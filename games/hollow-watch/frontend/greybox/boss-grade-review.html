@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Hollow Watch: harbor look state review</title>
+<style>html, body { margin: 0; background: #000; overflow: hidden; } canvas { display: block; }</style>
+<body>
+<script type="module">
+/**
+ * Local look review only (not in the Vite build input, never in the public preview).
+ *
+ * main.mjs no longer mounts the harbor look, so this page builds the same world the
+ * game builds, decorates it with harbor-look.mjs, poses it from a real recorded book
+ * step and renders one still frame with the game's renderer settings. The book comes
+ * from the caller (the capture script reads mock/outcomes.json), so the state is the
+ * one the timeline produces, not a hand-written guess.
+ */
+import { AgXToneMapping, PCFSoftShadowMap, SRGBColorSpace, WebGLRenderer } from 'three';
+import layout from '../../layout/hollow-watch-layout.json';
+import { buildWorld } from './scene.mjs';
+import { harborLook } from './harbor-look.mjs';
+import { buildTimeline } from './timeline.mjs';
+
+window.review = async ({ book, phase }) => {
+	const [w, h] = [innerWidth, innerHeight];
+	const mode = w >= h ? '16x9' : '9x16';
+	const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+	renderer.setPixelRatio(1);
+	renderer.setSize(w, h);
+	// Same output stack as main.mjs.
+	renderer.outputColorSpace = SRGBColorSpace;
+	renderer.toneMapping = AgXToneMapping;
+	renderer.toneMappingExposure = 1.45;
+	renderer.shadowMap.enabled = true;
+	renderer.shadowMap.type = PCFSoftShadowMap;
+	document.body.append(renderer.domElement);
+	const diag = {};
+	const look = await harborLook(diag);
+	await look.prepare(mode);
+	// The live Boss Hunt grade (boss-grade.mjs) is off here: this page lights Boss Hunt
+	// with the harbor look, as validated in P3_BOSS_GRADE_CHECKPOINT.md.
+	const world = buildWorld(layout, mode, w, null, { bossGrade: false });
+	const handle = look.decorate({ f: world, scene: world.scene, street: world.street, walls: world.walls,
+		floor: world.floor, cellMeshes: world.cellMeshes, hero: world.hero, breach: world.breach });
+	const steps = buildTimeline(book);
+	const step = steps.find(s => s.phase === phase);
+	if (!step) throw new Error(`no ${phase} step in this book`);
+	const advance = steps.find(s => s.phase === 'advance');
+	// The snapped state main.mjs reaches for this step (playRound with snap = true).
+	const boss = step.boss ?? null;
+	const state = {
+		phase, since: 0, hits: new Set(), hitTimes: new Map(), scatter: new Set(), winners: new Set(),
+		boss, base: !boss, grid: boss ? boss.firingGrid : advance.grid,
+		landed: boss ? [0, 70] : [0, 0, 0, 0, 0],
+	};
+	const at = 10000;
+	world.pose(state, at, true);
+	handle.pose(state, at, true);
+	renderer.render(world.scene, world.camera);
+	return { mode, size: [w, h], phase, tier: boss?.tier ?? null, harbor: diag.harbor,
+		render: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles } };
+};
+window.reviewReady = true;
+</script>
+</body>
+</html>
