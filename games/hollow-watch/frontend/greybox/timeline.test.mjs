@@ -6,7 +6,7 @@ import { buildTimeline, cases, countFrame, tierFor } from './timeline.mjs';
 const { cases: fixtures } = JSON.parse(readFileSync(new URL('../../mock/outcomes.json', import.meta.url)));
 const get = name => structuredClone(fixtures[name].events);
 
-test('Base shots pause on impact before the recorded credit is shown, and settle keeps all paid cells', () => {
+test('Base shots attribute recorded credits and the result highlights every paid cell', () => {
 	const book = get('big_win');
 	const steps = buildTimeline(book);
 	const first = steps.findIndex(s => s.phase === 'aim');
@@ -14,6 +14,7 @@ test('Base shots pause on impact before the recorded credit is shown, and settle
 		[['aim', 100], ['fire', 20], ['impact', 35], ['hit', 25]]);
 	assert.deepEqual(steps.filter(s => s.phase === 'hit').flatMap(s => s.credits), book[1].wins);
 	const winners = [...new Set(book[1].wins.flatMap(w => w.cells.map(([c, r]) => c * 3 + r)))];
+	assert.deepEqual(steps.find(s => s.phase === 'tier').winners, winners);
 	assert.deepEqual(steps.find(s => s.phase === 'settled').winners, winners);
 });
 
@@ -68,7 +69,7 @@ test('anticipation is cued by book only, and occurs before the named pending ree
 	const book = get('two_scatter_tease');
 	const steps = buildTimeline(book);
 	const i = steps.findIndex(s => s.phase === 'anticipate');
-	assert.deepEqual(steps[i], { phase: 'anticipate', ms: 1050, scatter: [3, 10], column: 4 });
+	assert.deepEqual(steps[i], { phase: 'anticipate', ms: 720, scatter: [3, 10], column: 4 });
 	assert.equal(steps[i + 1].column, 4);
 	book.splice(1,1);
 	book[1].index = 1;

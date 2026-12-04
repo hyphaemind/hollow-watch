@@ -4,7 +4,7 @@ import { investigatorMaterial } from './world-wool.mjs';
 
 const INVESTIGATOR_DEPTH = 3;
 const ambient = new T.Color('#425563');
-const baseEdge = new T.Color('#c48e54');
+const baseEdge = new T.Color('#8bbdc8');
 const bossEdge = new T.Color('#d49965');
 const wool = [1, .8, .023], leather = [0, .66, .029], metal = [0, .24, .23];
 
@@ -45,7 +45,7 @@ export function investigator(f) {
 			const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i);
 			const { fill, key, rim } = investigatorLight(nx, ny, nz);
 			const shade = fill * (.80 + .27 * Math.max(0, -.46 * nx + .32 * ny + .82 * nz));
-			base.copy(c).multiplyScalar(shade).lerp(ambient, .022).lerp(edge, .34 * key).lerp(baseEdge, .18 * rim);
+			base.copy(c).multiplyScalar(shade).lerp(ambient, .026).lerp(edge, .34 * key).lerp(baseEdge, .27 * rim);
 			hunt.copy(c).multiplyScalar(shade * .92).lerp(ambient, .027).lerp(edge, .43 * key).lerp(bossEdge, .25 * rim);
 			color.push(base.r, base.g, base.b);
 			huntColors.push(hunt.r, hunt.g, hunt.b);

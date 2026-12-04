@@ -40,8 +40,8 @@ const sheet = {
 		return [slam(.79, rate), knock(172 * rate, 100 * rate, .095, .19, 0, 'triangle'),
 			knock(435 * rate, 285 * rate, .055, .092, .025, 'triangle')];
 	},
-	anticipate: () => [music(66, 127, .92, .16, 0, 'sine', .23), music(89, 54, .20, .17, .08),
-		music(94, 55, .19, .20, .51)],
+	anticipate: () => [music(66, 127, .66, .16, 0, 'sine', .16), music(89, 54, .20, .17, .08),
+		music(94, 55, .19, .20, .41)],
 	// Fire is the only report. In Base the extra impact beat is just a visual hold.
 	fire: ({ boss }) => [sample('revolver_shot', 'sfx', boss ? .66 : .74)],
 	hit: ({ boss, hit, miss }) => boss || hit === false || miss ? [] : [sample('bullet_wood_impact', 'sfx', .62)],
@@ -65,7 +65,7 @@ const sheet = {
 };
 
 const duckHold = {
-	anticipate: .76, fire: .14, 'night-start': .9, 'night-retrigger': .72,
+	anticipate: .68, fire: .14, 'night-start': .9, 'night-retrigger': .72,
 	'descent-start': .9, 'boss-breach': .65, 'boss-impact': .40,
 };
 export function resolveCue(event, flutter = 0) {

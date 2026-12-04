@@ -2,9 +2,9 @@ import * as T from 'three';
 import { portraitHit, portraitTexture } from './boss-portrait.mjs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { center, frame, project } from './layout.mjs';
-import { baseLanding, baseSettle } from './timeline.mjs';
+import { baseApproach, baseLanding, baseSettle } from './timeline.mjs';
 import { TILE, mapSurface, surface } from './materials.mjs';
-import { apertureMap, atmosphereMap, harborCladding } from './world-textures.mjs';
+import { apertureMap, atmosphereMap, harborCladding, harborSignMap } from './world-textures.mjs';
 import { harborAtmosphere } from './world-atmosphere.mjs';
 import { investigator } from './world-investigator.mjs';
 import { investigatorMotion, muzzleCue, roomWake } from './world-motion.mjs';
@@ -135,6 +135,22 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		street.add(walls[wall]);
 		const trimY = f.spec.front.facade[1];
 		if (wall === 'front') street.add(dress(plate([[box[0][0], trimY], [box[1][0], trimY], [box[1][0], trimY + .016], [box[0][0], trimY + .016]].map(p => f.surface(wall, p).lerp(f.camera.position, .003)), edges), 'slate'));
+	}
+	const signMap = !library && bossGrade ? harborSignMap() : null;
+	if (signMap) {
+		const [left, top, right] = f.spec.front.facade;
+		const gap = f.spec.front.rows[0][0] - top;
+		const aspect = f.camera.aspect;
+		const height = gap * .48;
+		const width = Math.min((right - left) * .64, height * 5 / aspect);
+		const x = (left + right - width) / 2;
+		const y = top + gap * .34;
+		const corners = [[x, y], [x + width, y], [x + width, y + height], [x, y + height]];
+		const sign = plate(corners.map(point => f.surface('front', point).lerp(f.camera.position, .011)),
+			new T.MeshBasicMaterial({ map: signMap, side: T.DoubleSide, toneMapped: false }));
+		sign.geometry.setAttribute('uv', new T.Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+		sign.name = 'harbour_office_sign';
+		street.add(sign);
 	}
 	// Real openings: the wall is already cut, so every cell gets a 0.30 m reveal, an
 	// 0.08 m frame, a sill on the windows, and a 1.5 m room box behind it. The symbol
@@ -490,10 +506,8 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	keyDistance: Number(bossKey.position.distanceTo(stop).toFixed(2)), facadeDistance: Number(hole.distanceTo(stop).toFixed(2)) };
 	function pose(state, at, reduced) {
 		const progress = d => Math.max(0, Math.min(1, (at - state.since) / d));
-		const advance = state.phase === 'advance' ? Math.cos(progress(1500) * Math.PI / 2) ** 2 : 0;
-		const anticipation = state.phase === 'anticipate' ? Math.sin(progress(1050) * Math.PI) : 0;
-		const lift = state.phase === 'tier' && state.bannerSince != null ?
-			Math.sin(Math.PI * Math.max(0, Math.min(1, (at - state.bannerSince) / 750))) : 0;
+		const advance = state.phase === 'advance' ? (1 - progress(state.beatMs ?? baseApproach.first)) ** 3 : 0;
+		const anticipation = state.phase === 'anticipate' ? Math.sin(progress(state.beatMs ?? baseApproach.anticipation) * Math.PI) : 0;
 		const boss = state.boss;
 		const graded = bossGrade && Boolean(boss);
 		lightForHunt(graded);
@@ -507,7 +521,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 				poseProxy(boss, hp, push);
 			}
 		}
-		const drift = reduced ? 0 : advance * 1.9 - anticipation * .32 - lift * 1.02;
+		const drift = reduced ? 0 : advance * (state.approachDistance ?? 1.65) - anticipation * .22;
 		f.camera.position.copy(stop).addScaledVector(motionAxis, drift);
 		if (!reduced) f.camera.position.y += Math.sin(advance * 28) * .023 * advance;
 		f.camera.updateMatrixWorld(true);
@@ -517,7 +531,8 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			const start = state.landed[a.column];
 			const symbol = state.grid?.[a.column]?.[a.row];
 			const settled = state.phase === 'settled';
-			const selected = settled ? state.winners.has(i) : state.hits.has(i);
+			const selected = (settled || state.winners?.size ? state.winners : state.hits).has(i);
+			const winFocus = state.phase === 'tier' && state.winners?.size && !selected && !graded;
 			const closing = settled && !selected;
 			const cue = state.phase === 'anticipate' && state.scatter.has(i);
 			const baseBeat = state.base !== false && !boss;
@@ -529,7 +544,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			const firingCell = a.column < 2;
 			const reveal = !landed || (graded && !firingCell) ? 0 : (reduced ? 1 : 1 - (1 - fade) ** 2) * (1 - closeT ** 2);
 			const emerge = !landed ? 0 : !baseBeat || reduced ? 1 : clamp((age - baseLanding.emerge) / (baseLanding.ready - baseLanding.emerge));
-			backlights?.setLevel(i, .14 + .86 * roomWake(start, at, reduced) * (1 - closeT ** 2));
+			backlights?.setLevel(i, .14 + .86 * roomWake(start, at, reduced) * (1 - closeT ** 2) * (winFocus ? .52 : 1));
 			root.scale.y = a.row === 2 ? 1 : Math.max(.001, 1 - reveal);
 			if (a.row === 2) cell.setDoorWidth(Math.cos(reveal * Math.PI / 2));
 			root.visible = (graded ? cell !== mount : !boss || firingCell) && (a.row === 2 ? reveal < .99 : reveal < .999);

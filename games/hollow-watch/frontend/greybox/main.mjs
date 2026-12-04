@@ -2,11 +2,14 @@ import { AgXToneMapping, PCFSoftShadowMap, REVISION, SRGBColorSpace, WebGLRender
 import layout from '../../layout/hollow-watch-layout.json';
 import { buildWorld } from './scene.mjs';
 import { project } from './layout.mjs';
-import { baseLanding, buildTimeline, cases, cellId, countFrame, tierFor } from './timeline.mjs';
+import { baseApproach, baseLanding, buildTimeline, cases, cellId, countFrame } from './timeline.mjs';
 import { makeCues } from './cues.mjs';
 import { makeGradePass } from './boss-grade.mjs';
 import { canSkipResult, landingFrame } from './ui-motion.mjs';
 import { symbolArt, symbolLabel } from './ui-symbols.mjs';
+import gullWing from './art/gull-wing-horror.webp?inline';
+import tideCrawler from './art/tide-crawler.webp?inline';
+import bottomFeeder from './art/bottom-feeder.webp?inline';
 import recorded from 'virtual:recorded-preview';
 import './style.css';
 
@@ -23,8 +26,8 @@ const menu = $('case');
 const status = $('status');
 const banner = $('banner');
 const win = $('win');
-const credit = $('credit');
 const glyphs = $('glyphs');
+const portraits = { M1: gullWing, M2: tideCrawler, M3: bottomFeeder };
 const bossHud = $('boss-hud');
 const bossHp = $('boss-hp');
 const nightHud = $('night-hud');
@@ -58,7 +61,7 @@ const initial = phase => ({ phase, since: clock(), grid: null, landed: [], hits:
 const diag = { revision: REVISION, trace: [], samples: [] };
 if (!publicPreview) window.greybox = diag;
 let state = initial('idle');
-let renderer, world, look = null, settings = null, session, busy = true, tier, requestBusy;
+let renderer, world, look = null, settings = null, session, busy = true, tier, requestBusy, hasApproached = false;
 let nightTally, presentedWin = 0, bannerSince;
 // Boss Hunt frame grade, built the first time a Boss beat is drawn. Base never uses it.
 let gradePass = null;
@@ -134,7 +137,7 @@ function showFeature(step, snap) {
 		}
 		if (['night-start', 'night-spin', 'night-checkpoint'].includes(step.phase)) {
 			state.grid = f.grid;
-			state.hits.clear(); state.hitTimes.clear(); state.credit = null;
+			state.hits.clear(); state.hitTimes.clear();
 			state.landed = f.grid ? Array(5).fill(snap || step.phase === 'night-start' ? -Infinity : clock()) : [];
 			updateGrid();
 		}
@@ -207,6 +210,7 @@ function showWin(amount) {
 	if (amount === presentedWin) return;
 	presentedWin = amount;
 	win.textContent = multiplier(amount);
+	win.toggleAttribute('data-profit', amount > 100);
 }
 function showBalance(balance) {
 	currency = new Intl.NumberFormat('en', { style: 'currency', currency: balance.currency });
@@ -275,8 +279,11 @@ function drawCell(label, cell, at, reduced) {
 	}
 	if (label.code !== code) {
 		const art = symbolArt(code);
-		if (art) face.innerHTML = art.svg;
+		const portrait = portraits[code];
+		if (portrait) face.innerHTML = `<img src="${portrait}" alt="" draggable="false">`;
+		else if (art) face.innerHTML = art.svg;
 		else face.textContent = code;
+		element.toggleAttribute('data-portrait', Boolean(portrait));
 		element.dataset.finish = art?.finish ?? 'brass';
 		label.code = code;
 		label.description = null;
@@ -285,7 +292,7 @@ function drawCell(label, cell, at, reduced) {
 	const scatter = state.nightScatter?.has(id) || (state.phase === 'anticipate' && state.scatter.has(id));
 	const hole = state.nightHoles?.get(id);
 	const boost = cellBoost(id);
-	const selected = (state.phase === 'settled' ? state.winners : state.hits).has(id);
+	const selected = (state.phase === 'settled' || state.winners?.size ? state.winners : state.hits).has(id);
 	const marks = `${sticky}/${scatter}/${hole}/${boost}/${selected}`;
 	if (label.description !== marks) {
 		element.toggleAttribute('data-sticky', sticky);
@@ -310,14 +317,9 @@ function draw(at) {
 	if (state.phase !== 'idle' && state.phase !== 'settled' && state.phase !== 'error' && busy && diag.lastAt != null) diag.samples.push(at - diag.lastAt);
 	diag.lastAt = at;
 	const elapsed = Math.max(0, at - state.since);
-	$('veil').style.opacity = state.phase === 'advance' ? String((reduced ? .17 : .4) * Math.sin(Math.PI * Math.min(1, elapsed / 1500))) : '0';
+	$('veil').style.opacity = state.phase === 'advance' ?
+		String((reduced ? .12 : .23) * Math.sin(Math.PI * Math.min(1, elapsed / state.beatMs))) : '0';
 	for (const [i, label] of labels.entries()) drawCell(label, world.cellMeshes[i], at, reduced);
-	const earned = state.credit;
-	const creditAge = earned ? at - earned.at : 0;
-	credit.hidden = !earned || creditAge >= 340 || state.phase === 'settled' || !banner.hidden;
-	if (!credit.hidden) {
-		credit.textContent = earned.text;
-	}
 	if (nightTally) {
 		const { from, amount, at: started, ms } = nightTally;
 		const t = reduced ? 1 : Math.min(1, Math.max(0, (at - started) / ms));
@@ -325,7 +327,10 @@ function draw(at) {
 		if (t === 1) nightTally = null;
 	}
 	if (tier) {
-		if (!tier.final) showResultCount(Math.max(presentedWin, countFrame(tier.amount, elapsed / tier.ms, reduced)));
+		if (!tier.final) {
+			const progress = (at - tier.started) / tier.ms;
+			showResultCount(Math.max(presentedWin, countFrame(tier.result.amount, progress, reduced)), tier.result);
+		}
 		const locked = !resultCanSkip(at);
 		spin.disabled = locked;
 		banner.disabled = locked || banner.hidden;
@@ -343,18 +348,14 @@ function draw(at) {
 		gradePass.render(renderer, world.scene, world.camera);
 	} else renderer.render(world.scene, world.camera);
 }
-function showResultCount(amount) {
+function showResultCount(amount, result) {
 	showWin(amount);
-	const current = tierFor(amount);
-	if (!current.banner) return;
 	if (banner.hidden) {
 		bannerSince = clock();
 		banner.hidden = false;
 		stage.setAttribute('data-celebration', '');
-	}
-	if (banner.dataset.rank !== current.id) {
-		banner.dataset.rank = current.id;
-		$('banner-rank').textContent = current.name;
+		banner.dataset.rank = result.id;
+		$('banner-rank').textContent = result.name;
 	}
 	if ($('banner-amount').textContent !== win.textContent) $('banner-amount').textContent = win.textContent;
 }
@@ -371,29 +372,31 @@ function skipResult() {
 	if (resultCanSkip(clock())) tier.finish();
 }
 async function presentTier(step) {
-	if (step.amount <= 100) {
-		playCue(step);
+	if (!step.banner) {
 		showWin(step.amount);
+		playCue(step.amount > 100 ? { ...step, phase: 'award' } : step);
 		await sleep(step.ms);
 		return;
 	}
 	const hold = (ms, final) => new Promise(resolve => {
 		const timer = setTimeout(() => { tier.finish = null; resolve(); }, ms);
-		tier = { amount: step.amount, ms, started: clock(), final,
+		tier = { result: step, ms, started: clock(), final,
 			finish: () => { clearTimeout(timer); tier.finish = null; resolve(); } };
 		spin.disabled = true;
 		banner.disabled = true;
 		drawSpinLabel();
 		$('banner-action').textContent = final ? 'Close result' : 'Skip count';
 	});
-	showResultCount(Math.max(presentedWin, countFrame(step.amount, 0, media.matches)));
-	const count = hold(media.matches ? Math.min(step.ms, 900) : step.ms, false);
-	playCue({ ...step, countMs: media.matches ? 0 : step.ms });
+	const reduced = media.matches;
+	const countMs = reduced ? 550 : step.ms;
+	showResultCount(Math.max(presentedWin, countFrame(step.amount, 0, reduced)), step);
+	const count = hold(countMs, false);
+	playCue({ ...step, countMs: reduced ? 0 : countMs });
 	await count;
-	showResultCount(step.amount);
+	showResultCount(step.amount, step);
 	playCue({ ...step, phase: 'award' });
 	status.textContent = step.name;
-	await hold(2500, true);
+	await hold(reduced ? 750 : 1250, true);
 	tier = null;
 	spin.disabled = true;
 	drawSpinLabel();
@@ -405,6 +408,7 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 	if (acknowledged != null && prefix < 0) throw new Error('Unknown acknowledgement in the mock round.');
 	let won = 0;
 	state = initial('idle');
+	stage.removeAttribute('data-win-focus');
 	nightTally = null;
 	hideBanner();
 	showWin(0);
@@ -425,7 +429,15 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 			case 'night-marks': case 'night-retrigger': case 'night-end':
 			case 'descent-start': case 'descent-checkpoint': case 'descent-floor': case 'descent-end':
 				showFeature(step, snap); break;
-			case 'advance': state.grid = step.grid; updateGrid(); setPhase('advance', 'Advancing'); break;
+			case 'advance': {
+				state.grid = step.grid;
+				state.approachDistance = hasApproached ? .75 : 1.65;
+				state.beatMs = media.matches ? baseApproach.reduced : hasApproached ? baseApproach.repeat : step.ms;
+				if (!snap) hasApproached = true;
+				updateGrid();
+				setPhase('advance', 'Advancing');
+				break;
+			}
 			case 'land': setPhase('land', `Reel ${step.column + 1} landed`, { column: step.column, snap }); state.landed[step.column] = snap ? -Infinity : state.since; updateGrid(); break;
 			case 'anticipate': state.scatter = new Set(step.scatter); setPhase('anticipate', `Anticipation · reel ${step.column + 1}`, { column: step.column, snap }); break;
 			case 'aim': setPhase('aim', step.boss ? `Tier ${step.boss.tier} · Lining up` : 'Lining up'); break;
@@ -433,14 +445,11 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 				if (step.boss) state.hits.add(step.target);
 				setPhase('fire', step.boss ? `Tier ${step.boss.tier} · Recorded shot` : 'Recorded shot'); break;
 			case 'impact': setPhase('impact'); break;
-			case 'hit': {
+			case 'hit':
 				state.hits.add(step.target);
 				setPhase('hit', 'Recorded hit');
 				state.hitTimes.set(step.target, snap ? 0 : state.since);
-				const text = step.credits.filter(w => w.amount > 0).map(w => `+${multiplier(w.amount)}`).join(' ');
-				if (text && !snap) state.credit = { text, at: state.since, target: step.target };
 				break;
-			}
 			case 'boss-breach':
 				state.grid = null; state.landed = []; state.hits.clear(); updateGrid();
 				setPhase(step.phase, `Boss Hunt · Tier ${step.boss.tier} breach`); break;
@@ -461,18 +470,22 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 				if ((!state.grid && !state.feature) || state.grid?.length === 2) {
 					state.grid = book[0].grid; state.landed = [0, 0, 0, 0, 0]; state.hits.clear(); updateGrid();
 				}
-				won = step.amount; setPhase('tier', won <= 100 ? 'Result ready' : 'Counting result');
+				won = step.amount;
+				setPhase('tier', won <= 100 ? 'Result ready' : step.banner ? 'Counting result' : step.name);
+				state.winners = new Set(step.winners);
+				stage.toggleAttribute('data-win-focus', won > 100 && state.winners.size > 0);
 				if (!snap) await presentTier(step);
 				else showWin(won);
 				continue;
 			case 'settled':
 				state.winners = new Set(step.winners); hideBanner(); showWin(won);
+				stage.removeAttribute('data-win-focus');
 				if (state.nightHoles?.size || state.nightSticky?.size) nightLog.hidden = nightBoard.hidden = false;
 				setPhase('settled', `Settled · ${multiplier(won)}`);
 				state.closeAt = snap ? -Infinity : state.since; break;
 		}
 		if (!snap) playCue(step.phase === 'night-win' ? { ...step, countMs: nightTally?.ms } : step);
-		if (step.ms && !snap && !(media.matches && (step.phase === 'impact' || step.phase === 'settled'))) await sleep(step.ms);
+		if (state.beatMs && !snap && !(media.matches && (step.phase === 'impact' || step.phase === 'settled'))) await sleep(state.beatMs);
 	}
 	if (active) { showBalance((await receive('/wallet/end-round', {})).balance); trace({ wallet: 'end-round' }); }
 }

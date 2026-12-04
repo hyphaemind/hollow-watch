@@ -95,6 +95,48 @@ export function harborCladding(role, { side, tint }) {
 	});
 }
 
+export function harborSignMap() {
+	if (typeof document === 'undefined') return null;
+	return cached('harbor-sign', () => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 640;
+		canvas.height = 128;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return null;
+		const enamel = ctx.createLinearGradient(0, 0, 0, canvas.height);
+		enamel.addColorStop(0, '#334a49');
+		enamel.addColorStop(.6, '#14292c');
+		enamel.addColorStop(1, '#0a181b');
+		ctx.fillStyle = enamel;
+		ctx.fillRect(0, 0, canvas.width, canvas.height);
+		for (let i = 0; i < 320; i++) {
+			ctx.fillStyle = i % 2 ? '#141b19a0' : '#b88b6840';
+			ctx.fillRect(hash(i, 0, 73) * 640, hash(i, 1, 73) * 128, 1 + hash(i, 2, 73) * 4, 2);
+		}
+		ctx.strokeStyle = '#b18b55';
+		ctx.lineWidth = 6;
+		ctx.strokeRect(6, 6, 628, 116);
+		ctx.strokeStyle = '#5d543e';
+		ctx.lineWidth = 2;
+		ctx.strokeRect(15, 15, 610, 98);
+		ctx.fillStyle = '#dfc79b';
+		ctx.font = 'bold 61px Georgia, serif';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		ctx.fillText('HARBOUR OFFICE', 320, 66, 545);
+		for (const x of [26, 614]) for (const y of [25, 103]) {
+			ctx.beginPath();
+			ctx.fillStyle = '#c09a62';
+			ctx.arc(x, y, 4, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		const map = new T.CanvasTexture(canvas);
+		map.colorSpace = T.SRGBColorSpace;
+		map.anisotropy = 4;
+		return map;
+	});
+}
+
 // Small, baked cards. Alpha replaces full-screen bloom and expensive real reflections.
 export function atmosphereMap(kind, moon = [.6, .1], aspect = 1) {
 	return cached(`atmosphere:${kind}:${kind === 'sky' ? `${moon.join(',')}:${aspect}` : ''}`, () => {

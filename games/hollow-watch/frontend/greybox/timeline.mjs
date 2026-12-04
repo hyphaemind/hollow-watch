@@ -7,10 +7,10 @@ export const cases = {
 	descent_win: 'Descent: win', descent_loss: 'Descent: loss', max_win: 'Descent: max win',
 };
 const tiers = [
-	{ id: 'result', max: 100, name: 'Result', ms: 500 }, { id: 'small', max: 500, name: 'Small win', ms: 1200 },
-	{ id: 'nice', max: 1500, name: 'Nice win', ms: 2000 }, { id: 'big', max: 5000, name: 'Big win', ms: 5000, banner: true },
-	{ id: 'mega', max: 25000, name: 'Mega win', ms: 7500, banner: true }, { id: 'epic', max: 999999, name: 'Epic win', ms: 10500, banner: true },
-	{ id: 'max', max: 1000000, name: 'Max win', ms: 15000, banner: true },
+	{ id: 'result', max: 100, name: 'Result', ms: 240 }, { id: 'small', max: 500, name: 'Small win', ms: 450 },
+	{ id: 'nice', max: 1500, name: 'Nice win', ms: 500 }, { id: 'big', max: 5000, name: 'Big win', ms: 1500, banner: true },
+	{ id: 'mega', max: 25000, name: 'Mega win', ms: 1800, banner: true }, { id: 'epic', max: 999999, name: 'Epic win', ms: 2200, banner: true },
+	{ id: 'max', max: 1000000, name: 'Max win', ms: 2500, banner: true },
 ];
 export const tierFor = amount => tiers.find(t => amount <= t.max);
 const thresholds = tiers.slice(0, -1).map(t => t.max + 1);
@@ -245,6 +245,7 @@ function bossBeats(book, out, bad) {
 	return boss.banked;
 }
 
+export const baseApproach = { first: 950, repeat: 550, reduced: 180, anticipation: 720 };
 export const baseLanding = { gap: 150, open: 140, emerge: 220, ready: 300 };
 export const baseSettle = { dim: 55, closed: 180, lamp: .30 };
 
@@ -260,9 +261,9 @@ export function buildTimeline(book) {
 		new Set(cue.pendingReels).size !== cue.pendingReels.length || typeof cue.triggered !== 'boolean' ||
 		cue.pendingReels.some(c => cue.scatterCells.some(([sc]) => sc >= c)))) bad();
 	const hunt = book[1]?.type === 'bossStart';
-	const out = [{ phase: 'advance', ms: 1500, grid }];
+	const out = [{ phase: 'advance', ms: baseApproach.first, grid }];
 	for (let column = 0; column < 5; column++) {
-		if (cue?.pendingReels.includes(column)) out.push({ phase: 'anticipate', ms: 1050, scatter: cue.scatterCells.map(cellId), column });
+		if (cue?.pendingReels.includes(column)) out.push({ phase: 'anticipate', ms: baseApproach.anticipation, scatter: cue.scatterCells.map(cellId), column });
 		out.push({ phase: 'land', ms: !hunt && column === 4 ? baseLanding.ready : baseLanding.gap, column });
 	}
 	out.push({ ack: 0 });
@@ -290,7 +291,8 @@ export function buildTimeline(book) {
 		out.push({ phase: 'subtotal', ms: 0, amount: roundWin }, { ack: event.index });
 	}
 	if (end.amount !== roundWin) bad();
-	out.push({ phase: 'tier', ...tierFor(end.amount), amount: end.amount },
-		{ phase: 'settled', ms: hunt ? 145 : baseSettle.closed, winners: [...winners] }, { ack: end.index });
+	const paidCells = [...winners];
+	out.push({ phase: 'tier', ...tierFor(end.amount), amount: end.amount, winners: paidCells },
+		{ phase: 'settled', ms: hunt ? 145 : baseSettle.closed, winners: paidCells }, { ack: end.index });
 	return out;
 }
