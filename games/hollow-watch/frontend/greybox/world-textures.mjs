@@ -1,0 +1,170 @@
+import * as T from 'three';
+
+const wrap = (n, p) => ((n % p) + p) % p;
+const mix = T.MathUtils.lerp;
+const unit = x => Math.max(0, Math.min(1, x));
+const smooth = x => { const t = unit(x); return t * t * (3 - 2 * t); };
+const hash = (x, y, seed) => {
+	let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041);
+	n = Math.imul(n ^ (n >>> 13), 1274126177);
+	return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+};
+export function tileNoise(u, v, period, seed) {
+	const x = u * period, y = v * period;
+	const ix = Math.floor(x), iy = Math.floor(y);
+	const tx = smooth(x - ix), ty = smooth(y - iy);
+	const at = (dx, dy) => hash(wrap(ix + dx, period), wrap(iy + dy, period), seed);
+	return mix(mix(at(0, 0), at(1, 0), tx), mix(at(0, 1), at(1, 1), tx), ty);
+}
+
+const cache = new Map();
+const cached = (key, build) => {
+	if (!cache.has(key)) cache.set(key, build());
+	return cache.get(key);
+};
+function texture(bytes, width, height, { repeat = false, srgb = true } = {}) {
+	const tex = new T.DataTexture(bytes, width, height);
+	tex.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace;
+	if (repeat) tex.wrapS = tex.wrapT = T.RepeatWrapping;
+	tex.generateMipmaps = true;
+	tex.minFilter = T.LinearMipmapLinearFilter;
+	tex.magFilter = T.LinearFilter;
+	tex.anisotropy = repeat ? 4 : 1;
+	tex.needsUpdate = true;
+	return tex;
+}
+const rgba = (bytes, i, r, g, b, a = 255) => {
+	bytes[i] = r; bytes[i + 1] = g; bytes[i + 2] = b; bytes[i + 3] = a;
+};
+
+export function harborTile(role) {
+	return cached(role, () => {
+		const stone = role === 'cobblestone', brick = role === 'brick', wood = role === 'clapboard';
+		const size = stone || brick ? 256 : 128;
+		const color = new Uint8ClampedArray(size * size * 4);
+		const relief = stone || brick ? new Uint8ClampedArray(color.length) : null;
+		const rough = stone ? new Uint8ClampedArray(color.length) : null;
+		for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+			const u = x / size, v = y / size, i = (y * size + x) * 4;
+			const cloud = tileNoise(u, v, 4, 41), grain = hash(x, y, 37) - .5;
+			const runoff = tileNoise(u * 4, v, 4, 79);
+			if (stone || brick) {
+				const cols = stone ? 7 : 5, rows = stone ? 8 : 14;
+				const row = Math.floor(v * rows), stagger = wrap(u * cols + (row % 2) * .5, cols);
+				const col = Math.floor(stagger), variation = hash(col, row, 67);
+				const dx = Math.abs(stagger - col - .5 + (variation - .5) * .083);
+				const dy = Math.abs(v * rows - row - .5);
+				const edge = stone ? .475 - ((dx ** 4 + dy ** 4) ** .25) : Math.min(.47 - dx, .445 - dy);
+				const top = smooth((edge + grain * .023) / .12);
+				const grime = 11 * cloud + 17 * runoff;
+				const base = mix(stone ? 26 : 47, (stone ? 89 : 119) + 50 * variation - grime, top) + 13 * grain;
+				const lip = stone ? 9 * top : 8 * smooth(edge / .035) * (1 - top) * Number(v * rows - row < .5);
+				if (stone) rgba(color, i, base * .77 + lip, base * .93 + lip, base + lip);
+				else rgba(color, i, base * (1 + .13 * top) + lip, base * (1 - .23 * top) + lip, base * (1 - .32 * top) + lip);
+				const height = 32 + 180 * top + 16 * grain;
+				rgba(relief, i, height, height, height);
+				if (rough) {
+					const wet = smooth((cloud + .25 * runoff - .26) / .57);
+					const r = mix(174, 109 - 42 * wet, top);
+					rgba(rough, i, r, r, r);
+				}
+			} else if (wood) {
+				const row = Math.floor(v * 6), seam = smooth(wrap(v * 6, 1) / .13);
+				const longGrain = tileNoise(u, v * 10, 4, 13);
+				const base = mix(24, 72 + 42 * hash(0, row, 75) + 28 * longGrain - 15 * cloud, seam) + 8 * grain;
+				rgba(color, i, base * 1.17, base * .86, base * .65);
+			} else {
+				const plaster = role === 'plaster';
+				const base = (plaster ? 133 : 68) + 36 * cloud - (plaster ? 45 : 24) * runoff + 15 * grain;
+				const rust = role === 'rusted_metal' ? smooth((cloud - .57) * 5) : 0;
+				rgba(color, i, base * .91 + 30 * rust, base + 5 * rust, base * 1.03 - 14 * rust);
+			}
+		}
+		const data = bytes => texture(bytes, size, size, { repeat: true, srgb: false });
+		return { map: texture(color, size, size, { repeat: true }),
+			...(relief && { bumpMap: data(relief) }), ...(rough && { roughnessMap: data(rough) }) };
+	});
+}
+
+export function harborCladding(role, { side, tint }) {
+	return new T.MeshStandardMaterial({
+		...harborTile(role), side, color: tint ?? '#ffffff', vertexColors: true,
+		roughness: role === 'cobblestone' ? 1 : role === 'rusted_metal' ? .48 : .83,
+		bumpScale: role === 'cobblestone' ? .085 : .037,
+		metalness: role === 'rusted_metal' ? .23 : 0,
+	});
+}
+
+// Small, baked cards. Alpha replaces full-screen bloom and expensive real reflections.
+export function atmosphereMap(kind, moon = [.6, .1], aspect = 1) {
+	return cached(`atmosphere:${kind}:${kind === 'sky' ? `${moon.join(',')}:${aspect}` : ''}`, () => {
+		const width = kind === 'sky' || kind === 'reflection' ? 256 : 128;
+		const height = kind === 'sky' ? 256 : 128;
+		const bytes = new Uint8ClampedArray(width * height * 4);
+		for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+			const u = (x + .5) / width, v = (y + .5) / height, i = (y * width + x) * 4;
+			const dx = 2 * u - 1, dy = 2 * v - 1;
+			const grain = tileNoise(u * .8, v * 2.1, 6, 91);
+			if (kind === 'sky') {
+				const h = smooth(v * 1.45), d = Math.hypot((u - moon[0]) * aspect, v - (1 - moon[1]));
+				const radius = aspect > 1 ? .019 : .016;
+				const disc = 1 - smooth((d - radius + .0015) / .005);
+				const cloud = smooth((grain + .19 * tileNoise(u, v * 3, 9, 117) - .34) / .65);
+				const halo = 41 * Math.exp(-d * 11) + 37 * Math.exp(-d * 48);
+				const moonlight = halo + disc * (109 + 40 * grain) * (1 - .28 * cloud);
+				rgba(bytes, i, mix(31, 8, h) + cloud * 14 + moonlight * .77,
+					mix(62, 19, h) + cloud * 22 + moonlight * .92, mix(76, 36, h) + cloud * 27 + moonlight);
+			} else if (kind === 'reflection') {
+				const strips = Math.floor(v * 49), shift = (hash(0, strips, 79) - .5) * .29;
+				const core = Math.exp(-1.6 * ((dx + shift) / (.15 + .48 * v)) ** 2);
+				const breakage = (.18 + .82 * tileNoise(u * 2, v * 8, 10, 81)) * hash(0, strips, 37);
+				const seam = smooth(Math.sin(Math.PI * wrap(v * 49, 1)) * 4);
+				const fade = smooth(v * 8) * smooth((1 - v) * 5) * smooth((1 - Math.abs(dx)) * 8);
+				rgba(bytes, i, 255, 191 + 37 * v, 124 + 65 * v, 230 * core * breakage * seam * fade);
+			} else {
+				const falloff = Math.max(0, 1 - dx * dx - dy * dy);
+				const alpha = kind === 'mist' ? falloff ** 2 * (.17 + .83 * grain) : falloff ** 4;
+				rgba(bytes, i, 255, 255, 255, 255 * alpha);
+			}
+		}
+		return texture(bytes, width, height);
+	});
+}
+
+export function apertureMap(kind) {
+	return cached(`aperture:${kind}`, () => {
+		const w = 128, h = 192, data = new Uint8ClampedArray(w * h * 4);
+		for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+			const u = (x + .5) / w, v = (y + .5) / h, i = (y * w + x) * 4;
+			const grain = tileNoise(u * 3, v, 9, 361), speckle = hash(x, y, 71);
+			if (kind === 'room') {
+				const lamp = Math.exp(-4.1 * ((u - .50) ** 2 + (v - .75) ** 2));
+				const frameShadow = smooth(Math.min(u, 1 - u) * 9);
+				const wood = v < .20 ? .59 + .10 * Number(wrap(u * 13, 1) > .16) : v < .228 ? .44 : 1;
+				const n = (29 + 84 * lamp) * (.32 + .68 * frameShadow) * wood + grain * 7 + speckle * 4;
+				rgba(data, i, n, n * .61, n * .31);
+				continue;
+			}
+			const door = kind === 'door', rail = Math.min(u, 1 - u) < .118 || Math.min(v, 1 - v) < .074;
+			const mutedRail = .5 + .5 * Number(v > .08 && v < .925 && Math.min(u, 1 - u) > .035);
+			const division = Math.abs(u - .5) < .022 || Math.abs(v - .54) < .033;
+			const slat = wrap(v * 17, 1), plank = wrap(u * 5, 1);
+			const transom = door && !division && !rail && v > .63 && v < .87 && Math.abs(v - .746) > .013;
+			const nail = rail && Math.hypot((Math.min(u, 1 - u) - .081), (Math.abs(v - .5) - .342) * 1.35) < .015;
+			const level = 17 + 13 * grain + 5 * speckle;
+			if (nail) rgba(data, i, 109, 91, 58);
+			else if (transom) {
+				const lamplight = (.25 + .68 * Math.exp(-8 * ((u - .47) ** 2 + (v - .78) ** 2))) * (.76 + .24 * grain);
+				rgba(data, i, 36 + 68 * lamplight, 28 + 38 * lamplight, 28 + 8 * lamplight);
+			} else if (rail || division) {
+				const n = level * mutedRail + 8;
+				rgba(data, i, n * .96, n, n * 1.08);
+			} else if (door) {
+				const n = level + 12 * smooth(plank * 8) - 6 * Number(v < .48 && v > .23);
+				rgba(data, i, n * 1.28, n * .98, n * .81);
+			} else if (slat < .12) rgba(data, i, 55 + 24 * grain, 37 + 15 * grain, 25 + 5 * grain);
+			else rgba(data, i, level + 10 * slat, level + 14 * slat, level + 18 * slat);
+		}
+		return texture(data, w, h);
+	});
+}

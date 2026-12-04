@@ -1,0 +1,121 @@
+import * as T from 'three';
+import { atmosphereMap } from './world-textures.mjs';
+import { lampFlicker } from './world-motion.mjs';
+
+export function harborAtmosphere({ scene, f, lamps, groundY }) {
+	const phone = f.mode === '9x16';
+	const skyDepth = 75;
+	const sky = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({
+		map: atmosphereMap('sky', phone ? [.63, .125] : [.60, .047], f.camera.aspect), fog: false, toneMapped: false,
+	}));
+	sky.name = 'harbor_moon_sky';
+	sky.position.copy(f.cast([.5, .5], skyDepth));
+	sky.quaternion.copy(f.camera.quaternion);
+	sky.scale.set(f.cast([0, .5], skyDepth).distanceTo(f.cast([1, .5], skyDepth)) * 1.02,
+		f.cast([.5, 0], skyDepth).distanceTo(f.cast([.5, 1], skyDepth)) * 1.02, 1);
+	sky.material.depthWrite = false;
+	sky.renderOrder = -100;
+	scene.add(sky);
+
+	// A fixed-depth waterfront seen between the roofs. All sections of rigging and
+	// breakwater are one color-buffered mesh, without lighting or shadows.
+	const positions = [], colors = [];
+	const facet = (points, color, depth) => {
+		const ink = new T.Color(color);
+		const indices = T.ShapeUtils.triangulateShape(points.map(p => new T.Vector2(...p)), []);
+		for (const idx of indices.flat()) {
+			positions.push(...f.cast(points[idx], depth).toArray());
+			colors.push(ink.r, ink.g, ink.b);
+		}
+	};
+	const span = (a, b, width, ink, depth) => {
+		const x = (a[1] - b[1]) * f.camera.aspect ** -1, y = (b[0] - a[0]) * f.camera.aspect;
+		const len = Math.hypot(x * f.camera.aspect, y);
+		const dx = width * x / len, dy = width * y / len;
+		facet([[a[0] - dx, a[1] - dy], [b[0] - dx, b[1] - dy], [b[0] + dx, b[1] + dy], [a[0] + dx, a[1] + dy]], ink, depth);
+	};
+	const horizon = phone ? .46 : .49;
+	facet([[.64, horizon], [.79, horizon], [.79, horizon - .012], [.84, horizon - .012], [.84, horizon - .034],
+		[.87, horizon - .057], [.90, horizon - .034], [.90, horizon - .019], [.97, horizon - .019],
+		[.97, horizon - .041], [1.02, horizon - .053], [1.03, .8], [.64, .8]], '#1d323e', 50);
+	const crane = (x, y, w, h, ink, depth) => {
+		const bottom = y + h, mastTop = [x, y], tip = [x - w, y + h * .27];
+		const foot = [x, bottom], elbow = [x, y + h * .32], back = [x + w * .30, y + h * .31];
+		span(mastTop, foot, .0035, ink, depth);
+		span(elbow, tip, .0026, ink, depth);
+		span(elbow, back, .0037, ink, depth);
+		span(mastTop, tip, .00105, ink, depth);
+		span(mastTop, back, .001, ink, depth);
+		span(tip, [tip[0], tip[1] + h * .52], .00085, ink, depth);
+		for (let n = 0; n < 4; n++) {
+			const t = n / 4;
+			span([x - w * t, y + h * (.32 - .05 * t)], [x - w * (t + .18), y + h * (.32 - .27 * (t + .18))], .0008, ink, depth);
+		}
+	};
+	crane(phone ? .70 : .948, phone ? .145 : .205, phone ? .19 : .092, phone ? .28 : .31, '#172835', 39);
+	crane(phone ? .43 : 1.018, phone ? .150 : .30, phone ? .14 : .071, phone ? .28 : .23, '#263d48', 43);
+	if (!phone) {
+		facet([[.81,.57],[.86,.57],[.86,.535],[.902,.50],[.938,.535],[.938,.557],[1.03,.557],[1.03,.8],[.81,.8]], '#122632', 33);
+		for (const [x, y] of [[.874,.551],[.890,.551],[.912,.551],[.928,.551],[.973,.568],[.991,.568]]) {
+			facet([[x,y],[x+.004,y],[x+.004,y+.008],[x,y+.008]], '#91664a', 32.9);
+		}
+	}
+	const harbor = new T.BufferGeometry();
+	harbor.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+	harbor.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+	const silhouette = new T.Mesh(harbor, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false, toneMapped: false }));
+	silhouette.name = 'harbor_cranes';
+	scene.add(silhouette);
+
+	const mist = (x, y, depth, size, opacity) => {
+		const object = new T.Sprite(new T.SpriteMaterial({ map: atmosphereMap('mist'), color: '#547f88',
+			fog: false, toneMapped: false, depthWrite: false, opacity }));
+		object.position.copy(f.cast([x, y], depth));
+		object.scale.set(...size, 1);
+		object.name = 'harbor_mist';
+		scene.add(object);
+		return { object, rest: object.position.clone(), opacity };
+	};
+	const banks = [mist(phone ? .63 : .92, phone ? .19 : .46, 29, phone ? [17, 3.8] : [22, 3.4], .27),
+		mist(.54, phone ? .72 : .80, 8.7, phone ? [7.4, .44] : [12, .48], .21)];
+	const reflectionGeometry = new T.PlaneGeometry(1, 1);
+	const right = new T.Vector3(1, 0, 0).applyQuaternion(f.camera.quaternion);
+	const practicals = lamps.map(light => {
+		const halo = new T.Sprite(new T.SpriteMaterial({ map: atmosphereMap('halo'), color: '#ffb15e',
+			blending: T.AdditiveBlending, fog: false, depthWrite: false, toneMapped: false }));
+		halo.name = 'harbor_lamp_halo';
+		halo.position.copy(light.position).lerp(f.camera.position, .018);
+		halo.scale.setScalar(phone ? .57 : .87);
+		const reflection = new T.Mesh(reflectionGeometry, new T.MeshBasicMaterial({ map: atmosphereMap('reflection'),
+			color: '#f3be88', transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true,
+			polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+		reflection.name = 'harbor_wet_reflection';
+		const toward = f.camera.position.clone().sub(light.position).setY(0).normalize();
+		reflection.position.copy(light.position).addScaledVector(toward, phone ? 2.0 : 2.7).setY(groundY + .005);
+		reflection.rotation.order = 'YXZ';
+		reflection.rotation.set(-Math.PI / 2, Math.atan2(-toward.x, -toward.z), 0);
+		reflection.scale.set(phone ? .77 : 1.40, phone ? 4.45 : 5.9, 1);
+		scene.add(halo, reflection);
+		return { light, halo, reflection, intensity: light.intensity };
+	});
+
+	return { pose(at, reduced, graded, grade) {
+		const time = reduced ? 0 : at / 1000;
+		sky.visible = silhouette.visible = !graded;
+		sky.material.color.set(grade === 'nightWatch' ? '#b5a0e9' : grade === 'descent' ? '#8adac9' : '#ffffff');
+		for (const [i, { object, rest, opacity }] of banks.entries()) {
+			object.visible = !graded;
+			object.position.copy(rest).addScaledVector(right, reduced ? 0 : Math.sin(time * (.17 + i * .09) + i) * (.8 + .45 * i));
+			object.material.opacity = opacity * (grade ? 1.65 : 1);
+			object.material.color.set(grade === 'nightWatch' ? '#756998' : grade === 'descent' ? '#5a9f89' : '#547f88');
+		}
+		for (const [i, { light, halo, reflection, intensity }] of practicals.entries()) {
+			const flicker = lampFlicker(at, i, reduced);
+			const gain = flicker * (grade === 'nightWatch' ? .72 : grade === 'descent' ? .60 : 1);
+			light.intensity = intensity * gain;
+			halo.visible = reflection.visible = !graded;
+			halo.material.opacity = .34 * gain;
+			reflection.material.opacity = .70 * gain;
+		}
+	} };
+}

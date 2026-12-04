@@ -280,8 +280,13 @@ export function facadeDetail({ T, f, material }) {
 				const out = depth + .38 * k;
 				if (p.sign === 'board') {
 					const half = (p.s1 - p.s0) * .75;
+					const edge = Math.min(half * .20, .032);
 					return [
 						['clapboard', block(level(xs - half, xs + half, top - drop, top - .08), out - .04, out), 'sign'],
+						...[[top - drop, top - drop + .026], [top - .106, top - .08]].map(([lo, hi]) =>
+							['rusted_metal', block(level(xs - half, xs + half, lo, hi), out, out + .012), 'sign']),
+						...[xs - half, xs + half - edge].map(x =>
+							['rusted_metal', block(level(x, x + edge, top - drop, top - .08), out, out + .012), 'sign']),
 						...[xs - half * .7, xs + half * .7].flatMap(x => [
 							['rusted_metal', block(level(x - .015, x + .015, top - .02, top + .015), depth, out + .02), 'sign'],
 							['rusted_metal', block(level(x - .03, x + .03, top - .22, top + .06), depth, depth + .02), 'sign'],
@@ -292,6 +297,7 @@ export function facadeDetail({ T, f, material }) {
 				const blade = (d0, d1, y0, y1, t) => block(level(xs - t, xs + t, y0, y1), d0, d1);
 				return [
 					['clapboard', blade(depth + .08 * k, out, top - drop, top - .02, .02), 'sign'],
+					['rusted_metal', blade(depth + .08 * k, out, top - drop, top - drop + .023, .025), 'sign'],
 					['rusted_metal', blade(depth, out + .02, top - .02, top + .015, .012), 'sign'],
 					['rusted_metal', blade(depth, depth + .02, top - .24, top + .06, .03), 'sign'],
 				];

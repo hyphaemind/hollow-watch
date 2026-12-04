@@ -15,7 +15,7 @@ export const BOSS_KEEP = .1;
 // a 1.43 m window (.55 * height - .08); turn it upright in a 3:4 frame.
 export const BOSS_FRAME = { width: .72, height: .96, depth: .04 };
 // The narrower portrait camera needs less world-space reach for the same screen spill.
-export const BOSS_KEY = { color: '#ff2e12', range: { '16x9': 1.25, '9x16': .50 }, offset: .38, intensity: .65, decay: 2, kill: .35, ramp: 550 };
+export const BOSS_KEY = { color: '#f1b887', range: { '16x9': 1.25, '9x16': .50 }, offset: .38, intensity: .65, decay: 2, kill: .35, ramp: 550 };
 // Absolute metres, inside the printed border. Only the ink flashes on a damaging hit.
 export const BOSS_GLOW = { emissive: .34, emissiveGain: .24, hitGain: 1.8, opacity: .24, width: .56, height: .78 };
 // One warm rim on the hero, from in front and above, so only edges turned away catch it.
@@ -39,7 +39,7 @@ let glow = null;
 export function glowTexture() {
 	if (glow) return glow;
 	const size = 64, data = new Uint8Array(size * size * 4);
-	const stops = [[0, [255, 70, 34, 1]], [.35, [210, 22, 10, .55]], [1, [90, 0, 0, 0]]];
+	const stops = [[0, [255, 191, 124, 1]], [.35, [185, 115, 59, .45]], [1, [91, 48, 32, 0]]];
 	for (let y = 0; y < size; y++) {
 		for (let x = 0; x < size; x++) {
 			const r = Math.min(1, Math.hypot(x + .5 - size / 2, y + .5 - size / 2) / (size / 2));

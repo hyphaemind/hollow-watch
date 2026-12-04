@@ -4,6 +4,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { center, frame, project } from './layout.mjs';
 import { baseLanding, baseSettle } from './timeline.mjs';
 import { TILE, mapSurface, surface } from './materials.mjs';
+import { apertureMap, atmosphereMap, harborCladding } from './world-textures.mjs';
+import { harborAtmosphere } from './world-atmosphere.mjs';
+import { investigator } from './world-investigator.mjs';
+import { muzzleCue, roomWake } from './world-motion.mjs';
+import { apertureUV, roomBacks } from './world-rooms.mjs';
 import { facadeDetail } from './facade-detail.mjs';
 import { streetDressing } from './street-dressing.mjs';
 import { buildingMass } from './building-mass.mjs';
@@ -36,21 +41,15 @@ function creatureGeometries() {
 }
 
 const flat = color => new T.MeshBasicMaterial({ color, side: T.DoubleSide });
-// Step 1 greybox: three flat greys, specified in linear light as the fix note requires.
-const linear = v => new T.Color().setRGB(v, v, v, T.LinearSRGBColorSpace);
-const surfaceMat = (v, side = T.FrontSide) =>
-	new T.MeshStandardMaterial({ color: linear(v), roughness: .9, metalness: 0, side });
-const GREY = { wall: .45, trim: .30, ground: .25, room: .14 };
-const symbolMats = new Map();
-const palette = { M1: '#df9175', M2: '#9eb2d4', M3: '#d9ae67', L1: '#8aa99d', L2: '#aa99bc', L3: '#8faabd', L4: '#c3b999', Z3: '#fadc7f', W: '#90b9b5', Z1: '#e2a377', Z2: '#deb96e' };
+
 const cube = new T.BoxGeometry(1, 1, 1);
 const live = flat('#e8b767');
 const marked = flat('#faf0ad');
 const closed = flat('#516271');
-const dim = flat('#66737e');
+const dim = flat('#566162');
 const lampColor = new T.Color('#ff9d5c');
 const clamp = n => Math.max(0, Math.min(1, n));
-const paint = { front: '#39434d', left: '#2b3946', right: '#33414d' };
+
 // The Base night: sky, fog colour and fog density. Boss Hunt swaps these and puts them back.
 const NIGHT = '#16222e';
 const NIGHT_FOG = .055;
@@ -76,18 +75,16 @@ const localSize = (f, x, y, w, h, d) => f.cast([x + w, y - h], d).sub(f.cast([x,
 // (boss-grade-review.html), which lights Boss Hunt itself, asks for it.
 export function buildWorld(layout, mode, width, library = null, { bossGrade = true } = {}) {
 	const f = frame(layout, mode, width);
-	// Step 3: a CC0 PBR set per surface when the library is loaded, the Step 1 greys
-	// otherwise, so the greybox stays runnable with no assets present.
+	// The portable HTML never requests the external review library.
 	const cladding = new Map();
-	const clad = (role, grey, side = T.FrontSide, tint = null) => {
+	const clad = (role, side = T.FrontSide, tint = null) => {
 		const key = `${role}|${side}|${tint}`;
-		if (!cladding.has(key)) cladding.set(key, surface(library, role, { side, tint }) ?? surfaceMat(grey, side));
+		if (!cladding.has(key)) cladding.set(key, surface(library, role, { side, tint }) ?? harborCladding(role, { side, tint }));
 		return cladding.get(key);
 	};
-	const textured = role => Boolean(library?.slots?.[role]?.map);
 	// Real-world tiling: the unwrap is in metres, so one facade never stretches.
 	const dress = (object, role) => {
-		if (textured(role)) mapSurface(object.geometry, TILE[role]);
+		mapSurface(object.geometry, TILE[role]);
 		return object;
 	};
 	const scene = new T.Scene();
@@ -105,26 +102,19 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	const GROUND_Y = f.anchors.filter(a => a.row === 2)
 		.reduce((sum, a) => sum + Math.min(...a.corners.map(c => c.y)), 0) / 5;
 	const backZ = Math.min(...f.anchors.map(a => a.point.z)) - .2;
-	const mats = [GREY.ground, GREY.ground * .94, GREY.ground * .88, GREY.ground * .82]
-		// The cobbles only see the raking key and the fill, so the albedo is lifted
-		// and cooled to keep the street from reading as a black plane.
-		.map(v => clad('cobblestone', v, T.DoubleSide, '#9aa3ab'));
-	const floor = [], walls = {};
+	const cobbles = clad('cobblestone', T.DoubleSide, library ? '#9aa3ab' : null);
+	const walls = {};
 	const halfWidth = 8.5;
-	const nearZ = -2.5;
-	for (let i = 0; i < 8; i++) {
-		const z0 = backZ + (i / 8) * (nearZ - backZ), z1 = backZ + ((i + 1) / 8) * (nearZ - backZ);
-		const strip = plate([
-			new T.Vector3(-halfWidth, GROUND_Y, z0), new T.Vector3(halfWidth, GROUND_Y, z0),
-			new T.Vector3(halfWidth, GROUND_Y, z1), new T.Vector3(-halfWidth, GROUND_Y, z1),
-		], mats[i % 4]);
-		dress(strip, 'cobblestone');
-		strip.renderOrder = -10;
-		street.add(strip);
-		floor.push(strip);
-	}
-	const edges = clad('slate', GREY.trim, T.DoubleSide);
-	const inner = clad('plaster', GREY.room, T.DoubleSide, '#3a3a38');
+	const nearZ = f.camera.position.z - .68;
+	const cobbledStreet = dress(plate([
+		new T.Vector3(-halfWidth, GROUND_Y, backZ), new T.Vector3(halfWidth, GROUND_Y, backZ),
+		new T.Vector3(halfWidth, GROUND_Y, nearZ), new T.Vector3(-halfWidth, GROUND_Y, nearZ),
+	], cobbles), 'cobblestone');
+	cobbledStreet.renderOrder = -10;
+	street.add(cobbledStreet);
+	const floor = [cobbledStreet];
+	const edges = clad('slate', T.DoubleSide);
+	const inner = clad('plaster', T.DoubleSide, '#3a3a38');
 	for (const [side, edge, frontEdge] of [['left', [1, 2], [0, 3]], ['right', [0, 3], [1, 2]]]) {
 		const connect = [f.surface(side, f.walls[side][edge[0]]), f.surface('front', f.walls.front[frontEdge[0]]),
 			f.surface('front', f.walls.front[frontEdge[1]]), f.surface(side, f.walls[side][edge[1]])];
@@ -139,7 +129,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		// so it is tinted down to sit in the same night rather than read as whitewash.
 		const role = wall === 'left' ? 'plaster' : 'brick';
 		walls[wall] = dress(mesh([shape, ...cutouts].flat().map(p => f.surface(wall, p.toArray())), faces,
-			clad(role, GREY.wall, T.DoubleSide, role === 'plaster' ? '#5d6260' : null)), role);
+			clad(role, T.DoubleSide, role === 'plaster' ? library ? '#5d6260' : '#93b0b5' : null)), role);
 		street.add(walls[wall]);
 		const trimY = f.spec.front.facade[1];
 		if (wall === 'front') street.add(dress(plate([[box[0][0], trimY], [box[1][0], trimY], [box[1][0], trimY + .016], [box[0][0], trimY + .016]].map(p => f.surface(wall, p).lerp(f.camera.position, .003)), edges), 'slate'));
@@ -174,7 +164,13 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	const shell = { clapboard: [], plaster: [], slate: [] };
 	const firingBacks = [[], []];
 	const bodies = creatureGeometries();
-	const creatureSkin = new T.MeshStandardMaterial({ color: '#4a4540', roughness: .82, metalness: .05 });
+	const creatureSkin = new T.MeshStandardMaterial({ color: '#312c26', roughness: .88 });
+	const noBody = new T.MeshBasicMaterial({ visible: false });
+	const shutter = role => new T.MeshBasicMaterial({ map: apertureMap(role), side: T.DoubleSide, toneMapped: false });
+	const panelMaterials = library ? [closed, closed] : [shutter('shutter'), shutter('door')];
+	const backlights = !library && bossGrade ? roomBacks(f.anchors.map(a => resized(a.opening, 1.22)
+		.map(p => push(f.surface(a.wall, p), .63)))) : null;
+	if (backlights) scene.add(backlights.object);
 	const cellMeshes = f.anchors.map(a => {
 		const anchor = new T.Object3D();
 		anchor.position.copy(a.point);
@@ -214,7 +210,8 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		root.quaternion.copy(f.camera.quaternion);
 		const inv = root.quaternion.clone().invert();
 		const panelPoints = quad.map(p => p.clone().sub(root.position).applyQuaternion(inv));
-		const panel = plate(panelPoints, closed);
+		const panel = plate(panelPoints, panelMaterials[Number(a.row === 2)]);
+	apertureUV(panel.geometry);
 		root.add(panel);
 		const edge = new T.Vector3();
 		let doorWidth = 1;
@@ -240,7 +237,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	for (const [role, parts] of Object.entries(shell)) {
 		if (!parts.length) continue;
 		const tint = role === 'plaster' ? '#3a3a38' : null;
-		const material = clad(role, role === 'plaster' ? GREY.room : GREY.trim, T.DoubleSide, tint);
+		const material = clad(role, T.DoubleSide, tint);
 		const banks = role === 'plaster' && bossGrade ? [parts, ...firingBacks] : null;
 		const geometry = mergeGeometries(banks ? banks.flat() : parts);
 		const merged = dress(new T.Mesh(geometry, material), role);
@@ -266,7 +263,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	}
 	// Authored volume and street props, built by their own modules against the same
 	// frame. Both guarantee by test that nothing they add covers an opening or the HUD.
-	const material = (role, { side = T.FrontSide, tint = null } = {}) => clad(role, GREY.wall, side, tint);
+	const material = (role, { side = T.FrontSide, tint = null } = {}) => clad(role, side, tint);
 	const detail = facadeDetail({ T, f, material });
 	const dressing = streetDressing({ T, f, material });
 	// Mass around the playfield: the layout only describes 6.5 m of building that stops
@@ -281,7 +278,10 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		ob.position.y += GROUND_Y - lift.min.y;
 	}
 	// The lantern head rides at street-lamp height above the real ground.
-	for (const spec of dressing.lamps) spec.position.y = GROUND_Y + 2.6;
+	for (const [i, spec] of dressing.lamps.entries()) {
+		const post = dressing.objects[i];
+		spec.position.y += post.position.y;
+	}
 	for (const ob of [...detail.objects, ...dressing.objects]) {
 		// The host materials read vertex colour, so a piece without one renders black.
 		if (!ob.geometry.getAttribute('color')) {
@@ -293,43 +293,26 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	// B3.4 allows six live lamps plus the muzzle. Two of them are the street's own gas
 	// lamps, which burn constantly, so the reassignable room pool is four.
 	const streetLamps = dressing.lamps.map(spec => {
-		const post = new T.PointLight(spec.color, spec.intensity, spec.distance, 1.9);
+		const post = new T.PointLight(spec.color, library ? spec.intensity : mode === '9x16' ? 6.4 : 9, library ? spec.distance : 7.6, 1.9);
 		post.position.copy(spec.position);
 		scene.add(post);
 		return post;
 	});
+	const atmosphere = !library && bossGrade ? harborAtmosphere({ scene, f, lamps: streetLamps, groundY: GROUND_Y }) : null;
 	const lampPool = Array.from({ length: 4 }, () => {
 		const light = new T.PointLight(lampColor.getHex(), 0, ROOM_REACH, 1.9);
 		light.visible = false;
 		scene.add(light);
 		return light;
 	});
-	const hero = new T.Group();
-	const [l, t, r, b] = f.spec.hero.bbox;
-	const heroDepth = 3;
-	const part = (x, y, w, h, depth, color, geometry = cube, tilt = 0) => {
-		const body = new T.Mesh(geometry, new T.MeshLambertMaterial({ color }));
-		body.position.copy(f.cast([l + (r - l) * x, t + (b - t) * y], depth));
-		const extent = localSize(f, x, y, (r - l) * w, (b - t) * h, depth);
-		body.scale.set(extent.x, extent.y, .30);
-		body.quaternion.copy(f.camera.quaternion);
-		body.rotateZ(tilt);
-		hero.add(body);
-		return body;
-	};
+	const { hero, arm, muzzle } = investigator(f);
 	const dome = new T.SphereGeometry(.5, 12, 8);
-	part(.48, .78, .53, .55, heroDepth, '#687f86', cube, -.12);
-	part(.52, .39, .60, .26, heroDepth - .02, '#8a9796', dome);
-	part(.47, .21, .29, .35, heroDepth - .01, '#8c9997', dome);
-	part(.48, .21, .45, .076, heroDepth - .12, '#a1aaa0', dome);
-	part(.28, .62, .14, .48, heroDepth - .21, '#354954', cube, -.25);
-	const arm = part(.75, .46, .23, .14, heroDepth + .03, '#68838c', cube, .22);
 	// Moonlight is the key: high, behind and to the right, the only shadow caster.
 	// Fill stays low so the rooms, not the sky, carry the warmth. The textured albedos
 	// are far darker than the step 1 greys, so this is tuned against them, not the greybox.
-	const moon = new T.DirectionalLight('#a8c6e8', library ? 3.4 : 1.25);
+	const moon = new T.DirectionalLight(library ? '#a8c6e8' : '#95c8e6', library ? 3.4 : .87);
 	moon.castShadow = true;
-	const fill = new T.HemisphereLight('#4d6f8f', '#070b0d', library ? 1.1 : .35);
+	const fill = new T.HemisphereLight(library ? '#4d6f8f' : '#71a6b4', library ? '#070b0d' : '#262748', library ? 1.1 : .66);
 	const [moonLevel, fillLevel] = [moon.intensity, fill.intensity];
 	scene.add(hero, moon, moon.target, fill);
 	scene.updateMatrixWorld(true);
@@ -356,24 +339,32 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	moon.shadow.normalBias = .02;
 	// Soft enough that the cast edge reads as a building shadow, not a seam.
 	moon.shadow.radius = 4;
+	// No portable shadow caster moves. Cache the moon map until a new world is built.
+	if (atmosphere) {
+		moon.shadow.autoUpdate = false;
+		moon.shadow.needsUpdate = true;
+	}
 	// Only the big masses cast: adding the frames and reveals to the shadow pass
 	// doubled the draw calls for shadows nothing can see.
 	for (const ob of street.children) {
 		if (ob.isMesh) ob.receiveShadow = true;
 	}
-	for (const ob of [...Object.values(walls), ...floor]) ob.castShadow = true;
-	for (const obj of hero.children) obj.geometry.computeBoundingBox();
-	const heroSamples = () => hero.children.flatMap(obj => {
-		const { min, max } = obj.geometry.boundingBox;
-		return [min.x, max.x].flatMap(x => [min.y, max.y].flatMap(y => [min.z, max.z].map(z => obj.localToWorld(new T.Vector3(x, y, z)))));
-	});
+	for (const ob of Object.values(walls)) ob.castShadow = true;
+	const heroSamples = () => {
+		const samples = [];
+		hero.traverse(obj => {
+			if (!obj.isMesh) return;
+			const source = obj.geometry.attributes.position;
+			for (let i = 0; i < source.count; i++) samples.push(obj.localToWorld(new T.Vector3().fromBufferAttribute(source, i)));
+		});
+		return samples;
+	};
 	const stop = f.camera.position.clone();
-	const shotOrigin = f.cast(f.spec.hero.muzzle_idle, heroDepth);
-	const beamGeometry = new T.BufferGeometry().setFromPoints([shotOrigin, shotOrigin]);
-	const beam = new T.Line(beamGeometry, new T.LineBasicMaterial({ color: '#edcf9c' }));
-	beam.frustumCulled = false;
-	scene.add(beam);
-	const armRest = arm.quaternion.clone();
+	const muzzleGlow = new T.Sprite(new T.SpriteMaterial({ map: atmosphereMap('halo'), color: '#ffce88',
+		blending: T.AdditiveBlending, depthWrite: false, fog: false, opacity: 0 }));
+	muzzleGlow.name = 'recorded_muzzle_cue';
+	muzzleGlow.scale.setScalar(mode === '9x16' ? .092 : .13);
+	scene.add(muzzleGlow);
 	const motionAxis = new T.Vector3(0, 0, 1).applyQuaternion(f.camera.quaternion);
 	const breach = new T.Group();
 	breach.visible = false;
@@ -482,7 +473,6 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	const grade = { active: false, key: 0, firing: firing.map(({ column, depth, hit }) =>
 		({ column, depth: Number(depth.toFixed(2)), lampDepth: Number((depth * FIRING_LAMP.depth).toFixed(2)), hit })),
 	keyDistance: Number(bossKey.position.distanceTo(stop).toFixed(2)), facadeDistance: Number(hole.distanceTo(stop).toFixed(2)) };
-	const art = null;
 	function pose(state, at, reduced) {
 		const progress = d => Math.max(0, Math.min(1, (at - state.since) / d));
 		const advance = state.phase === 'advance' ? Math.cos(progress(1500) * Math.PI / 2) ** 2 : 0;
@@ -492,15 +482,12 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		const boss = state.boss;
 		const push = state.phase === 'boss-breach' && !reduced ? 1 - (1 - progress(BOSS_KEY.ramp)) ** 3 : 1;
 		breach.visible = Boolean(boss);
-		if (art) art.pose(state, at, reduced);
-		else scene.background.set(boss ? bossGrade ? BOSS_BACKGROUND : '#2b1a24' : NIGHT);
+		scene.background.set(boss ? bossGrade ? BOSS_BACKGROUND : '#2b1a24' : NIGHT);
 		if (boss) {
 			const hp = boss.hp / boss.maxHp;
 			if (poseProxy) {
 				bossPlate.color.set(hp === 0 ? '#4b333d' : hp < .35 ? '#b3423d' : hp < .70 ? '#954753' : ['#975654', '#a46646', '#864f71'][boss.tier - 1]);
 				poseProxy(boss, hp, push);
-			} else {
-				bossPlate.emissive.set(hp === 0 ? '#644947' : hp < .7 ? '#ff7861' : '#fff1d8');
 			}
 		}
 		const drift = reduced ? 0 : advance * 1.9 - anticipation * .32 - lift * 1.02;
@@ -508,7 +495,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		if (!reduced) f.camera.position.y += Math.sin(advance * 28) * .023 * advance;
 		f.camera.updateMatrixWorld(true);
 		hero.position.copy(f.camera.position).sub(stop);
-		arm.quaternion.copy(armRest);
+		arm.rotation.z = 0;
 		for (const [i, cell] of cellMeshes.entries()) {
 			const { a, actor, rim, root, lamp, unit, base } = cell;
 			const start = state.landed[a.column];
@@ -525,21 +512,22 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			const closeT = baseBeat ? clamp((closeAge - baseSettle.dim) / (baseSettle.closed - baseSettle.dim)) : clamp(closeAge / 145);
 			const reveal = !landed ? 0 : (reduced ? 1 : 1 - (1 - fade) ** 2) * (1 - closeT ** 2);
 			const emerge = !landed ? 0 : !baseBeat || reduced ? 1 : clamp((age - baseLanding.emerge) / (baseLanding.ready - baseLanding.emerge));
+			backlights?.setLevel(i, .14 + .86 * roomWake(start, at, reduced) * (1 - closeT ** 2));
 			root.scale.y = a.row === 2 ? 1 : Math.max(.001, 1 - reveal);
-			root.rotation.y = f.camera.rotation.y + (!baseBeat && a.row === 2 ? -reveal * 1.5 : 0);
-			if (a.row === 2) cell.setDoorWidth(baseBeat ? Math.cos(reveal * Math.PI / 2) : 1);
+			if (a.row === 2) cell.setDoorWidth(Math.cos(reveal * Math.PI / 2));
 			root.visible = (!boss || a.column < 2) && (a.row === 2 ? reveal < .99 : reveal < .999);
 			actor.visible = Boolean(symbol && reveal > .35 && emerge > 0);
 			// Each kind is one merged body, so landing a symbol swaps geometry rather
 			// than building a figure, and the draw call count stays flat.
-			if (actor.visible && bodies.has(symbol) && actor.geometry !== bodies.get(symbol)) actor.geometry = bodies.get(symbol);
+			const geometry = bodies.get(symbol);
+			actor.material = geometry ? creatureSkin : noBody;
+			if (actor.visible && geometry && actor.geometry !== geometry) actor.geometry = geometry;
 			const collapse = state.hitTimes.get(i);
 			const recoil = collapse == null ? (boss && selected ? 1 : 0) : reduced ? 1 : Math.max(0, Math.min(1, (at - collapse) / 120));
 			const arrival = (1 - (1 - emerge) ** 2) * (baseBeat ? 1 - closeT : 1);
 			actor.scale.setScalar(unit * (1 - .29 * recoil) * (.58 + .42 * arrival));
 			actor.position.copy(base).addScaledVector(motionAxis, -.5 * (1 - arrival));
 			actor.rotation.y = f.camera.rotation.y + (reduced ? 0 : .34 + (1 - reveal) * .75);
-			const flicker = !reduced && (fade > .30 && fade < .42 || fade > .61 && fade < .73);
 			lamp.visible = baseBeat;
 			if (baseBeat) {
 				// Only the small lamp inset dips, never the whole frame or symbol.
@@ -548,9 +536,11 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 				const dimming = 1 - (1 - baseSettle.lamp) * clamp(closeAge / baseSettle.dim);
 				const level = lit ? (ignitionDip ? .72 : 1) * dimming : .16;
 				lamp.material.color.copy(lampColor).multiplyScalar(level);
-				if (lit) burning.push({ cell, level, start });
+				// The portable room cards supply bounce without lighting every pixel with
+				// four changing point lights. Keep the pool for the review and Boss Hunt.
+				if (lit && !backlights) burning.push({ cell, level, start });
 			}
-			rim.material = selected || cue ? marked : baseBeat ? dim : reveal > 0 && !closing && !flicker ? live : dim;
+			rim.material = selected || cue ? marked : baseBeat ? dim : reveal > 0 && !closing ? live : dim;
 		}
 		const target = cellMeshes[state.target];
 		// Hand the six pooled lights to the most recently lit rooms, so the live-light
@@ -561,7 +551,11 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			light.visible = Boolean(claim);
 			light.distance = ROOM_REACH;
 			light.color.copy(lampColor);
-			if (!claim) continue;
+			if (!claim) {
+				light.position.set(0, 0, 0);
+				light.intensity = 0;
+				continue;
+			}
 			light.position.copy(claim.cell.lampAt);
 			light.intensity = claim.level * 1.5 * (1 - i / lampPool.length * .45);
 		}
@@ -569,17 +563,22 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		// Boss Hunt grade, driven by the recorded round state: main.mjs sets state.boss from
 		// the timeline's boss beats (boss-breach to boss-exit) and clears it at the result.
 		const graded = bossGrade && Boolean(boss);
+		if (backlights) backlights.object.visible = !graded;
+		const mood = !graded && state.phase !== 'settled' ? state.feature?.kind : null;
 		if (bossGrade) {
 			for (const light of streetLamps) light.visible = !graded;
-			moon.intensity = graded ? moonLevel * BOSS_KEEP : moonLevel;
-			fill.intensity = graded ? fillLevel * BOSS_KEEP : fillLevel;
-			scene.fog.color.set(graded ? BOSS_GRADE.fog : NIGHT);
-			scene.fog.density = graded ? BOSS_GRADE.density : NIGHT_FOG;
+			moon.intensity = moonLevel * (graded ? BOSS_KEEP : mood === 'descent' ? .58 : 1);
+			fill.intensity = fillLevel * (graded ? BOSS_KEEP : mood ? 1.16 : 1);
+			moon.color.set(mood === 'nightWatch' ? '#ac9bf6' : mood === 'descent' ? '#74c5b1' : library ? '#a8c6e8' : '#95c8e6');
+			fill.color.set(mood === 'nightWatch' ? '#8c85b9' : mood === 'descent' ? '#5a9891' : library ? '#4d6f8f' : '#71a6b4');
+			scene.fog.color.set(graded ? BOSS_GRADE.fog : mood === 'nightWatch' ? '#23223a' : mood === 'descent' ? '#122e2e' : NIGHT);
+			scene.fog.density = graded ? BOSS_GRADE.density : mood ? NIGHT_FOG * 1.13 : NIGHT_FOG;
 			// Reel 2's rooms: the backdrop steps back for Boss Hunt only, exact Base vertices otherwise.
 			massing.backdrop.setPush(graded ? BOSS_BACKDROP.push : 0);
 			roomBounce.mesh.material = roomBounce.material;
 			for (const material of roomBounce.bounce) material.emissiveIntensity = 0;
 		}
+		atmosphere?.pose(at, reduced, graded, mood);
 		let key = 0;
 		if (graded) {
 			// Only the firing zone (reels 1 and 2) relights after the breach. Pool lights 0
@@ -598,9 +597,9 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			}
 			// The key ramps with the breach push and gutters once the tier is killed.
 			key = push * (boss.hp === 0 ? BOSS_KEY.kill : 1);
-			const hit = state.phase === 'boss-impact' && boss.damage > 0 ? (reduced ? .5 : 1 - progress(240)) : 0;
+			const hit = !reduced && state.phase === 'boss-impact' && boss.damage > 0 ? 1 - progress(240) : 0;
 			glowSprite.material.opacity = key * BOSS_GLOW.opacity;
-			if (hit > 0) bossPlate.emissive.set('#ff6047');
+			bossPlate.emissive.set(hit > 0 ? '#ff6047' : '#fff1d8');
 			bossPlate.emissiveIntensity = BOSS_GLOW.emissive + BOSS_GLOW.emissiveGain * key + BOSS_GLOW.hitGain * hit;
 		}
 		bossKey.visible = key > 0;
@@ -609,28 +608,27 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		rim.intensity = graded ? BOSS_RIM.intensity : 0;
 		grade.active = graded;
 		grade.key = Number(key.toFixed(3));
-		beam.visible = !reduced && (state.phase === 'impact' || state.phase === 'fire' && progress(state.beatMs || 20) < .9) && !!target;
-		if (beam.visible) {
-			const src = shotOrigin.clone().add(hero.position);
-			const pos = beamGeometry.attributes.position;
-			pos.setXYZ(0, src.x, src.y, src.z);
-			const end = boss ? core.position : target.base;
-			pos.setXYZ(1, end.x, end.y, end.z);
-			pos.needsUpdate = true;
-		}
 		if (!reduced && target && ['aim', 'fire', 'impact', 'hit'].includes(state.phase)) {
 			const [x, y] = project(f.camera, boss ? core.position : target.base);
 			const aimed = state.phase === 'aim' ? 1 - (1 - progress(state.beatMs || 100)) ** 2 : 1;
-			arm.rotateZ(Math.max(-.35, Math.min(.35, (f.spec.hero.muzzle_idle[1] - y) / Math.max(.1, x) * .45)) * aimed);
+			arm.rotation.z = Math.max(-.18, Math.min(.23, (f.spec.hero.muzzle_idle[1] - y) / Math.max(.1, x) * .39)) * aimed;
+		}
+		const flash = muzzleCue(state, at, reduced);
+		muzzleGlow.visible = flash > 0;
+		if (muzzleGlow.visible) {
+			muzzle.getWorldPosition(muzzleGlow.position);
+			muzzleGlow.material.opacity = flash * .56;
 		}
 	}
-	const shared = new Set([live, marked, closed, dim, glowSprite.geometry]);
+const shared = new Set([live, marked, closed, dim, glowSprite.geometry, muzzleGlow.geometry]);
 	const burning = [];
 	function dispose() {
-		art?.dispose();
 		print?.dispose();
 		const seen = new Set(roomBounce?.bounce);
+		seen.add(creatureSkin);
+		seen.add(noBody);
 		for (const material of seen) material.dispose();
+		for (const geometry of bodies.values()) geometry.dispose();
 		scene.traverse(({ geometry, material }) => {
 			// A merged mesh can carry an array of materials, which is not disposable itself.
 			for (const resource of [geometry, ...(Array.isArray(material) ? material : [material])]) {

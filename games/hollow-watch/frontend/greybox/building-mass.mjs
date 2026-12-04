@@ -1,4 +1,5 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TILE, mapSurface } from './materials.mjs';
 
 /**
  * Building mass around the authored playfield.
@@ -40,15 +41,20 @@ export function buildingMass({ T, f, material, groundY }) {
 		const geometry = new T.BufferGeometry();
 		geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3));
 		// Every piece must carry the same attribute set, or mergeGeometries rejects it.
-		geometry.setAttribute('uv', new T.Float32BufferAttribute(new Array(12).fill(0), 2));
-		geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(18).fill(1), 3));
-		geometry.computeVertexNormals();
+		mapSurface(geometry, TILE[role]);
 		add(role, geometry);
 		return geometry;
 	};
 	const box = (role, centre, size, rotationY = 0) => {
 		const geometry = new T.BoxGeometry(size.x, size.y, size.z).toNonIndexed();
 		geometry.setAttribute('color', new T.Float32BufferAttribute(new Array(geometry.getAttribute('position').count * 3).fill(1), 3));
+		const uv = geometry.attributes.uv;
+		const p = geometry.attributes.position, n = geometry.attributes.normal;
+		for (let i = 0; i < uv.count; i++) {
+			uv.setXY(i, (n.getX(i) ? p.getZ(i) : p.getX(i)) / TILE[role],
+				(n.getY(i) ? -p.getZ(i) : p.getY(i)) / TILE[role]);
+		}
+		geometry.setAttribute('uv1', uv);
 		if (rotationY) geometry.rotateY(rotationY);
 		geometry.translate(centre.x, centre.y, centre.z);
 		add(role, geometry);
@@ -76,12 +82,13 @@ export function buildingMass({ T, f, material, groundY }) {
 
 	const camZ = f.camera.position.z;
 	const up = new T.Vector3(0, 1, 0);
+	// Leave a camera-side gap past the right warehouse on the wide stop, facing the quay.
+const wallReach = (wall, z) => wall === 'right' && f.mode === '16x9' ? 2.2 : Math.max(2.5, Math.abs(z - camZ) - 1.4);
 	for (const wall of ['left', 'right']) {
 		const { near, far } = edges(f, wall);
 		const inward = near[0].clone().sub(far[0]).setY(0).normalize();
-		// Continue the wall's own plane past its near edge until it leaves the frustum,
-		// stopping short of the camera so the player is never inside the masonry.
-		const reach = Math.max(2.5, Math.abs(near[0].z - camZ) - 1.4);
+		// Continue the wall's own plane, stopping short of the camera.
+		const reach = wallReach(wall, near[0].z);
 		const top = near[0].y, base = groundY - .05;
 		const endTop = near[0].clone().addScaledVector(inward, reach).setY(top);
 		const endBase = endTop.clone().setY(base);
@@ -104,9 +111,10 @@ export function buildingMass({ T, f, material, groundY }) {
 	for (const wall of ['left', 'front', 'right']) {
 		const { near, far } = edges(f, wall);
 		const top = Math.max(near[0].y, far[0].y);
-		const levels = wall === 'front' ? 2 : 2;
+		const levels = wall === 'front' ? 1 : 2;
+	const height = wall === 'front' ? (f.mode === '9x16' ? .53 : .27) : STOREY;
 		const inward = wall === 'front' ? null : near[0].clone().sub(far[0]).setY(0).normalize();
-		const reach = inward ? Math.max(2.5, Math.abs(near[0].z - camZ) - 1.4) : 0;
+		const reach = inward ? wallReach(wall, near[0].z) : 0;
 		const a = far[0].clone();
 		const b = inward ? near[0].clone().addScaledVector(inward, reach) : near[0].clone();
 		const along = b.clone().sub(a).setY(0).normalize();
@@ -115,28 +123,33 @@ export function buildingMass({ T, f, material, groundY }) {
 		const into = new T.Vector3().crossVectors(along, up).normalize();
 		if (into.dot(f.camera.position.clone().sub(a)) > 0) into.negate();
 		for (let level = 0; level < levels; level++) {
-			const y0 = top + level * STOREY, y1 = top + (level + 1) * STOREY;
+			const y0 = top + level * height, y1 = top + (level + 1) * height;
 			quad('brick', a.clone().setY(y1), b.clone().setY(y1), b.clone().setY(y0), a.clone().setY(y0));
-			const count = wall === 'front' ? 5 : 6;
+			const count = wall === 'front' ? 0 : 6;
 			for (let i = 0; i < count; i++) {
 				const at = a.clone().lerp(b, (i + .5) / count).setY(y0 + STOREY * .52);
 				recess(at, along, up, into, .36, .58, .28);
 			}
 		}
 		// Coping cap, so the roofline is a line and not a raw polygon edge.
-		const capY = top + levels * STOREY;
+		const capY = top + levels * height;
 		const thickness = a.distanceTo(b);
 		const mid = a.clone().lerp(b, .5).setY(capY + .12);
-		box('slate', mid, new T.Vector3(wall === 'front' ? thickness + .5 : .5, .24, wall === 'front' ? .5 : thickness + .5));
+		// The front is already finished by the calibrated facade parapet. A second
+	// slab projecting over it can enter a side aperture at the portrait stop.
+	if (wall !== 'front') box('slate', mid, new T.Vector3(.5, .24, thickness + .5));
 	}
 	// Far backdrop: a warehouse block and masts behind the closed end, so the sky above
 	// the front building is not empty. Placed beyond the front wall, never in front.
 	const frontFar = edges(f, 'front').far[0];
 	const backZ = frontFar.z - 2.2;
-	const warehouse = box('brick', new T.Vector3(frontFar.x, groundY + 6.5, backZ), new T.Vector3(16, 13, 3));
-	for (let i = 0; i < 7; i++) {
-		const x = frontFar.x - 7 + i * 2.3;
-		box('rusted_metal', new T.Vector3(x, groundY + 10 + (i % 3) * 1.6, backZ - 2.4), new T.Vector3(.14, 9 + (i % 3) * 3, .14));
+	const front = f.walls.front.map(p => f.surface('front', p));
+	const warehouseHeight = Math.max(...front.map(p => p.y)) - groundY + (f.mode === '9x16' ? .16 : .40);
+	const west = Math.min(...front.map(p => p.x)) - 1.8, east = Math.max(...front.map(p => p.x)) + .76;
+	const warehouse = box('brick', new T.Vector3((west + east) / 2, groundY + warehouseHeight / 2, backZ),
+		new T.Vector3(east - west, warehouseHeight, 3));
+	for (const [x, rise, width] of [[-.78, 1.03, .20], [2.0, .60, .13], [3.59, 1.38, .11]]) {
+		box('rusted_metal', new T.Vector3(frontFar.x + x, groundY + warehouseHeight + rise / 2, backZ - .7), new T.Vector3(width, rise, width));
 	}
 
 	for (const [role, group] of parts) {

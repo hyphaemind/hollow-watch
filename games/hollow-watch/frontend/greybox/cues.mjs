@@ -9,6 +9,7 @@ export function makeCues() {
 		hit: [[174, 84, .07, .12]],
 		neutral: [[130, 100, .14, .085]],
 		award: [[220, 220, .15, .092], [277.18, 277.18, .14, .08, .10], [329.63, 329.63, .18, .075, .20]],
+		'night-retrigger': [[392, 391, .26, .05], [587.33, 586, .32, .034, .13]],
 		settled: [[99, 74, .09, .055]],
 	};
 	function volume() {
@@ -44,7 +45,7 @@ export function makeCues() {
 				const start = ctx.currentTime + .006 + delay;
 				const oscillator = ctx.createOscillator();
 				const envelope = ctx.createGain();
-				oscillator.type = name === 'anticipate' || name === 'award' ? 'sine' : 'triangle';
+				oscillator.type = name === 'anticipate' || name === 'award' || name === 'night-retrigger' ? 'sine' : 'triangle';
 				oscillator.frequency.setValueAtTime(from, start);
 				oscillator.frequency.exponentialRampToValueAtTime(to, start + duration);
 				envelope.gain.setValueAtTime(.0001, start);

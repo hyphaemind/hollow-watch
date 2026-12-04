@@ -16,7 +16,7 @@ export function streetDressing({ T, f, material }) {
 	const water = mat('cobblestone', '#253646');
 	// These tints reserve separate factory variants; stone maps would make the panes and water read as opaque rock.
 	for (const m of [glass, flame, water]) {
-		m.map = m.normalMap = m.roughnessMap = m.aoMap = null;
+		m.map = m.bumpMap = m.normalMap = m.roughnessMap = m.aoMap = null;
 	}
 	Object.assign(glass, { transparent: true, opacity: .27, depthWrite: false, roughness: .11 });
 	flame.color?.set(amber);
