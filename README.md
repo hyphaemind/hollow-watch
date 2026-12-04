@@ -1,36 +1,81 @@
-# Hollow Watch — recorded-round demo
+# Hollow Watch
 
-Playable no-money demo of Hollow Watch, a harbor-noir FPS slot built with three.js, replaying 18 recorded rounds.
+Harbor-noir FPS slot prototype in three.js that replays recorded rounds with no money involved.
 
-## Play
+- Live demo (older 9-case build, see "Versions"): https://arrojchino.github.io/hollow-watch/
+- Status: `LEGAL_REVIEW_PENDING`. Development prototype only: no wallet, no bets, no random outcomes.
 
-1. Download `Hollow-Watch-Demo-*.zip` from the latest release.
-2. Extract it and open `Hollow Watch.html` in Edge or Chrome (WebGL 2). No server, install or internet needed.
-3. Pick a round under **Case file** and press **Spin**. **Replay** repeats it; **Sound** toggles audio (off by default).
+## Quick start
 
-Rounds cover the base game, Night Watch (Elders, retrigger, bullet-hole cap), Boss Hunt (three tiers and a failed hunt) and The Descent (win, loss, max win).
-
-## What this is not
-
-- No wallet, bets, balances or random outcomes. Every result, payout and event order comes from `games/hollow-watch/mock/outcomes.json`; the client only animates it.
-- Not a production or real-money build. Status: `LEGAL_REVIEW_PENDING`.
-
-## Develop
+Requirements: Node 20+ (tested with Node 26.12.1) and a WebGL 2 browser.
 
 ```bash
 cd games/hollow-watch/frontend/greybox
 npm ci
-npm test                                      # node --test *.test.mjs
-npx vite --mode preview-public                # recorded rounds in the browser
-npx vite build --mode preview-public          # static build in dist/
+npm test                 # node --test *.test.mjs  (140 tests at the head of main)
+npm run dev:demo         # http://127.0.0.1:5173  recorded rounds, no server needed
+npm run build:demo       # static build in dist/ (relative base, works from any sub-path)
+npm run preview:demo     # serve dist/ locally
 ```
+
+`npm run dev` / `npm run build` without `:demo` use Vite's default mode. In that mode the client expects the studio's local mock wallet (`studio rgs-mock hollow-watch`, port 8787) and embeds no recorded rounds, so use the `:demo` scripts from a standalone checkout.
+
+Single-file offline build (one HTML with JS, CSS and audio inlined, what the release ZIPs contain):
+
+```bash
+node games/hollow-watch/tools/demo/build-portable.mjs games/hollow-watch/frontend/greybox out/
+# out/package/Hollow Watch.html
+```
+
+Browser checks (Edge or Chrome through playwright-core; set `HW_BROWSER` to the browser executable if it is not Edge at the default Windows path):
+
+```bash
+node games/hollow-watch/tools/demo/verify-offline.mjs <dir-with-extracted/Hollow Watch.html> all   # every case, 1280x720 and 360x640, exact payouts, no network
+node games/hollow-watch/tools/demo/rt-shot.mjs "<html>" big_win shots/big 1280 720 2700          # real-time screenshots
+node games/hollow-watch/tools/demo/rec.mjs "<html>" video 1280 720 no_win,small_win,boss_tier_1   # gameplay video
+```
+
+## Recorded rounds
+
+`games/hollow-watch/mock/outcomes.json` holds **18** recorded books. The client only animates them; payouts, order and acknowledgements come from the book.
+
+| Group | Cases |
+|---|---|
+| Base | `no_win`, `small_win`, `big_win`, `two_scatter_tease`, `disconnect_mid_round` |
+| Night Watch | `night_watch_0_elder` … `night_watch_3_elder`, `night_watch_retrigger`, `bullet_hole_cap` |
+| Boss Hunt | `boss_tier_1`, `boss_tier_2`, `boss_tier_3`, `boss_failed` |
+| The Descent | `descent_win`, `descent_loss`, `max_win` |
+
+The head of `main` exposes all 18 in the **Case file** selector. The live Pages build (2aea792, 2026-11-27) predates Night Watch and Descent playback and exposes only the 9 Base and Boss Hunt cases.
+
+## Versions
+
+| Commit on main | What it is |
+|---|---|
+| `Studio greybox: Base game and Boss Hunt, 9 recorded cases` | Source line of the live Pages build. Snapshot of the studio checkout on 2026-12-02; it is newer than the Pages build (later Boss Hunt grade and portrait work), and the exact 2026-11-27 source was never committed anywhere. |
+| `baseline: 18-case recorded demo` | Night Watch and The Descent playback, selector with all 18 cases. |
+| `visual pass 1/2`, `Lantern pass` | Harbor-noir world, brass HUD and SVG symbol emblems, Boss Hunt alley, investigator, rain, foley audio. Matches release ZIP v4. |
+
+## Where to edit
+
+All paths are under `games/hollow-watch/frontend/greybox/`.
+
+- **Facade and street**: `building-mass.mjs` (house masses, roofs), `facade-detail.mjs` (trims, sills, shutters), `world-textures.mjs` (procedural brick, plaster, cobbles), `world-rooms.mjs` (interiors behind the 15 openings), `street-dressing.mjs` (props), `world-atmosphere.mjs` (sky, moon, fog, lamp halos), `harbor-look.mjs` / `harbor-lamps.mjs` (lighting).
+- **Symbols**: `ui-symbols.mjs` (SVG emblems shown on the cells, one per symbol code), `scene.mjs` (3D symbol actors inside the openings), symbol codes and meaning in `../../docs/brief/01-MASTER-PROMPT.md`.
+- **Camera**: `camera-match.mjs` and `../../layout/hollow-watch-layout.json` (camera, opening rectangles per aspect); `layout.mjs` projects cells to screen. Check with `npm run check:layout`.
+- **Animations**: `timeline.mjs` (beats and durations derived from each book), `main.mjs` (`playRound`, reel landing, count-up, banners), `ui-motion.mjs` (landing curve, count-up), `world-motion.mjs` (lamp flicker, window wake, rain), `world-investigator.mjs` (investigator pose, aim, recoil), `boss-grade.mjs` / `boss-portrait.mjs` (Boss Hunt grade and framed-portrait hit), `audio-sheet.mjs` + `cues.mjs` (sound cue sheet).
+- **HUD**: `index.html`, `style.css`, `main.mjs`.
+
+## Assets
+
+- The playable build uses no external files: textures are generated in code, symbols are inline SVG, and audio is in `frontend/greybox/audio/` (processed ElevenLabs takes, see `audio/CREDITS.md`; not cleared for real-money use).
+- Optional local art review: `npm run dev:demo` with `HOLLOW_WATCH_CC0_DIR` (CC0 PBR material pack with `materials.json`) and/or `HOLLOW_WATCH_HARBOR_DIR` (Blender harbor exports) set serves those folders at `/cc0/` and `/harbor-local/`; `materials.mjs` uses them when present and falls back to procedural materials otherwise. The portable build always uses the fallback.
+- Art masters are **not** in this repository: Blender sources and generator scripts (`assets/src/*.py`, `assets_src/`, about 81 MB) and concept art (`concept-art/`, about 10 MB) live in the owner's `stake-slot-studio` checkout under `games/hollow-watch/` (origin `hyphaemind/slot-template`), where they are untracked. `games/hollow-watch/assets/README.md` and `manifest.yaml` list them. Ask the owner for that archive if you need to re-render art.
 
 ## Layout
 
-- `games/hollow-watch/frontend/greybox/` — three.js scene (`scene.mjs`, `world-*.mjs`), HUD (`main.mjs`, `ui-*.mjs`, `style.css`), recorded timeline (`timeline.mjs`), audio (`audio-*.mjs`, `audio/`).
-- `games/hollow-watch/mock/outcomes.json` — the recorded books.
+- `games/hollow-watch/frontend/greybox/` — client (three.js 0.187, Vite 8, plain ES modules), tests (`*.test.mjs`), `qa/` capture scripts.
+- `games/hollow-watch/mock/outcomes.json` — recorded books.
 - `games/hollow-watch/layout/` — camera and opening layout.
-
-## Credits
-
-Sound effects: ElevenLabs, processed for this demo (see `frontend/greybox/audio/CREDITS.md`); not cleared for real-money use. three.js is MIT licensed.
+- `games/hollow-watch/docs/`, `games/hollow-watch/design/` — brief, design spec, art direction, checkpoints.
+- `games/hollow-watch/tools/` — layout check and demo build/QA scripts.

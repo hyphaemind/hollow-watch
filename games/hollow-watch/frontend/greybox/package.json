@@ -7,7 +7,10 @@
 		"build": "vite build",
 		"check:layout": "node ../../tools/check-layout.mjs",
 		"check:camera": "node camera-match.mjs",
-		"test": "node --test *.test.mjs"
+		"test": "node --test *.test.mjs",
+		"dev:demo": "vite --mode preview-public --host 127.0.0.1",
+		"build:demo": "vite build --mode preview-public",
+		"preview:demo": "vite preview --host 127.0.0.1"
 	},
 	"dependencies": {
 		"three": "0.187.0"
