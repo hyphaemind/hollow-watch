@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_public:
+        description: Publish to hyphaemind/hollow-watch-demo
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,9 +41,16 @@ jobs:
           npm audit --audit-level=high
           npm test
           npm run check:layout
-      - name: Build the static demo
+      - name: Build the static demo with procedural audio
         run: |
+          rm -f -- audio/*.mp3
           npm run build:demo
+          if grep -RFl 'data:audio/' dist; then
+            echo "::error::A recording was embedded in the public build."
+            exit 1
+          fi
+          jq -n --arg commit "$(git rev-parse HEAD)" --arg variant recorded \
+            '{commit: $commit, variant: $variant}' > dist/deployment.json
           test -s dist/index.html
           test -s dist/CINZEL-OFL.txt
           test -s dist/BUNDLED-LICENSES.md
@@ -46,11 +58,11 @@ jobs:
         run: |
           npx playwright-core install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/hollow-watch-preview"
-          ln -s "$PWD/dist" "$RUNNER_TEMP/hollow-watch-preview/hollow-watch"
+          ln -s "$PWD/dist" "$RUNNER_TEMP/hollow-watch-preview/hollow-watch-demo"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/hollow-watch-preview" &
           server=$!
           trap 'kill "$server"' EXIT
-          url=http://127.0.0.1:8765/hollow-watch/
+          url=http://127.0.0.1:8765/hollow-watch-demo/
           curl --silent --show-error --fail --retry 5 --retry-connrefused "$url" > /dev/null
           node ../../tools/demo/verify-offline.mjs "$url" --web
       - uses: actions/upload-artifact@v4
@@ -59,3 +71,64 @@ jobs:
           path: games/hollow-watch/frontend/greybox/dist/
           if-no-files-found: error
           retention-days: 7
+
+  publish_public:
+    name: Update the public Hollow Watch demo
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_public
+    needs: demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: public-demo
+      url: https://hyphaemind.github.io/hollow-watch-demo/
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hollow-watch-pages
+          path: ${{ runner.temp }}/public-demo
+      - uses: actions/checkout@v4
+        with:
+          repository: hyphaemind/hollow-watch-demo
+          ref: main
+          token: ${{ secrets.PUBLIC_DEMO_TOKEN }}
+          path: public
+      - name: Publish the verified build and README
+        working-directory: public
+        run: |
+          site="$RUNNER_TEMP/public-demo"
+          test -s "$site/index.html"
+          jq -e --arg commit "$GITHUB_SHA" '.commit == $commit and .variant == "recorded"' "$site/deployment.json"
+          mkdir -p docs
+          rsync -a --delete "$site/" docs/
+          touch docs/.nojekyll
+          cat > README.md <<'README'
+          # Hollow Watch
+
+          A harbor-noir slot prototype in three.js. Fifteen windows form a 5×3 board in a storm-lit alley.
+
+          **[Play on GitHub Pages](https://hyphaemind.github.io/hollow-watch-demo/)**
+
+          Choose from 18 recorded cases across Base, Night Watch, Boss Hunt, and The Descent. The demo uses procedural audio. [Build revision](docs/deployment.json)
+          README
+          git add -A -- README.md docs/
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          revision=$(printf '%.12s' "$GITHUB_SHA")
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Publish Hollow Watch demo from $revision"
+          git push origin HEAD:main
+      - name: Verify the GitHub Pages revision
+        run: |
+          for attempt in {1..25}; do
+            if curl --fail --silent --max-time 8 \
+              "https://hyphaemind.github.io/hollow-watch-demo/deployment.json?run=$GITHUB_RUN_ID-$attempt" |
+              jq -e --arg commit "$GITHUB_SHA" '.commit == $commit and .variant == "recorded"' >/dev/null; then
+              curl --fail --silent --show-error "https://hyphaemind.github.io/hollow-watch-demo/" >/dev/null
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The expected source revision is not live. Check hyphaemind/hollow-watch-demo Pages."
+          exit 1
