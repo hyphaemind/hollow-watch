@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { portraitTexture } from './boss-portrait.mjs';
+import { portraitHit, portraitTexture } from './boss-portrait.mjs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { center, frame, project } from './layout.mjs';
 import { baseLanding, baseSettle } from './timeline.mjs';
@@ -14,7 +14,7 @@ import { streetDressing } from './street-dressing.mjs';
 import { buildingMass } from './building-mass.mjs';
 import { KINDS, creature } from './creatures.mjs';
 import { roomBank } from './harbor-lamps.mjs';
-import { BOSS_BACKDROP, BOSS_BACKGROUND, BOSS_FRAME, BOSS_GLOW, BOSS_GRADE, BOSS_KEEP, BOSS_KEY, BOSS_RIM, FIRING_LAMP, glowTexture, liveLights } from './boss-grade.mjs';
+import { BOSS_BACKDROP, BOSS_BACKGROUND, BOSS_FRAME, BOSS_GLOW, BOSS_GRADE, BOSS_KEEP, BOSS_KEY, FIRING_LAMP, glowTexture, liveLights } from './boss-grade.mjs';
 
 // One merged mesh per creature kind. Fifteen openings showing an unmerged figure
 // would cost over two hundred draw calls; the figures are backlit silhouettes in a
@@ -48,6 +48,8 @@ const marked = flat('#faf0ad');
 const closed = flat('#516271');
 const dim = flat('#566162');
 const lampColor = new T.Color('#ff9d5c');
+const printRest = new T.Color('#fff1d8');
+const printImpact = new T.Color('#ff6047');
 const clamp = n => Math.max(0, Math.min(1, n));
 
 // The Base night: sky, fog colour and fog density. Boss Hunt swaps these and puts them back.
@@ -162,12 +164,14 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	// Static per-cell shell merged by role: fifteen cells times four pieces was 60 of
 	// the scene's draw calls, and none of those pieces ever move.
 	const shell = { clapboard: [], plaster: [], slate: [] };
+	const firingJambs = [];
 	const firingBacks = [[], []];
 	const bodies = creatureGeometries();
 	const creatureSkin = new T.MeshStandardMaterial({ color: '#312c26', roughness: .88 });
 	const noBody = new T.MeshBasicMaterial({ visible: false });
 	const shutter = role => new T.MeshBasicMaterial({ map: apertureMap(role), side: T.DoubleSide, toneMapped: false });
 	const panelMaterials = library ? [closed, closed] : [shutter('shutter'), shutter('door')];
+	const huntPanels = bossGrade ? [shutter('boss-shutter'), shutter('boss-door')] : [];
 	const backlights = !library && bossGrade ? roomBacks(f.anchors.map(a => resized(a.opening, 1.22)
 		.map(p => push(f.surface(a.wall, p), .63)))) : null;
 	if (backlights) scene.add(backlights.object);
@@ -180,7 +184,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		const mouth = face(a.opening);
 		const outer = face(resized(a.opening, 1.025));
 		// Frame: a raised surround on the wall face, standing proud of the masonry.
-		const rim = ring(outer.map(p => push(p, -FRAME * .5)), mouth.map(p => push(p, -FRAME * .5)), dim);
+		const rim = dress(ring(outer.map(p => push(p, -FRAME * .5)), mouth.map(p => push(p, -FRAME * .5)), dim), 'slate');
 		// Reveal: the thickness of the wall, visible as the opening turns away.
 		shell.clapboard.push(tube(mouth, mouth.map(p => push(p, REVEAL))).geometry);
 		// Room box: a shallow interior so a lit window reads as a room, not a hole.
@@ -189,6 +193,12 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		shell.plaster.push(tube(roomNear, roomFar).geometry);
 		const backs = bossGrade ? firingBacks[a.column] ?? shell.plaster : shell.plaster;
 		backs.push(plate(roomFar).geometry);
+		if (bossGrade && a.column < 2) {
+			// Inset the timber lining behind the mouth so the perspective shows its
+			// sides and lintel, even at the stop camera's head-on view of the facade.
+			const lining = face(resized(a.opening, .86)).map(p => push(p, REVEAL + .19));
+			firingJambs.push(dress(tube(mouth.map(p => push(p, .05)), lining), 'clapboard').geometry);
+		}
 		street.add(rim);
 		if (a.row !== 2) {
 			// Windows get a sill; the street doors do not.
@@ -231,7 +241,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		actor.quaternion.copy(f.camera.quaternion);
 		actor.position.copy(push(a.point, SYMBOL_BACK));
 		street.add(actor, root, lamp);
-		return { a, anchor, rim, root, actor, lamp, lampAt, unit, setDoorWidth, base: actor.position.clone() };
+		return { a, anchor, rim, root, panel, actor, lamp, lampAt, unit, setDoorWidth, base: actor.position.clone() };
 	});
 	let roomBounce;
 	for (const [role, parts] of Object.entries(shell)) {
@@ -248,18 +258,32 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 				geometry.addGroup(start, count, i);
 				start += count;
 			}
-			// Bounced lamplight on the actual back plaster. Reuse the albedo for grain;
-			// the reveals, side walls and symbols retain their existing materials.
+			// The sconce and its falloff use each back wall's own 0..1 coordinates,
+			// independent of the tiled plaster and its world-space grain.
+			const uv = new Float32Array(geometry.attributes.position.count * 2);
+			let offset = parts.reduce((n, part) => n + part.attributes.position.count * 2, 0);
+			for (const back of firingBacks.flat()) {
+				uv.set([0, 1, 1, 1, 1, 0, 0, 0], offset);
+				offset += back.attributes.position.count * 2;
+			}
+			geometry.setAttribute('uv2', new T.BufferAttribute(uv, 2));
+			const roomLight = apertureMap('boss-room');
 			const bounce = firingBacks.map(() => {
 				const back = material.clone();
 				back.emissive.set('#fff0d9');
-				back.emissiveMap = material.map;
+				back.emissiveMap = roomLight;
 				back.emissiveIntensity = 0;
 				return back;
 			});
-			roomBounce = { mesh: merged, material, bounce, active: [material, ...bounce], strength: material.map ? .16 : .08 };
+			roomBounce = { mesh: merged, material, bounce, active: [material, ...bounce], strength: .38 };
 		}
 		street.add(merged);
+	}
+	const huntJambs = firingJambs.length ? new T.Mesh(mergeGeometries(firingJambs), clad('clapboard', T.DoubleSide)) : null;
+	if (huntJambs) {
+		huntJambs.name = 'boss_room_jambs';
+		huntJambs.visible = false;
+		street.add(huntJambs);
 	}
 	// Authored volume and street props, built by their own modules against the same
 	// frame. Both guarantee by test that nothing they add covers an opening or the HUD.
@@ -305,7 +329,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		scene.add(light);
 		return light;
 	});
-	const { hero, arm, muzzle } = investigator(f);
+	const { hero, arm, muzzle, lightForHunt } = investigator(f);
 	const dome = new T.SphereGeometry(.5, 12, 8);
 	// Moonlight is the key: high, behind and to the right, the only shadow caster.
 	// Fill stays low so the rooms, not the sky, carry the warmth. The textured albedos
@@ -372,7 +396,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	const mount = cellMeshes.find(({ a }) => a.column === 2 && a.row === 1);
 	const hole = mount.a.point;
 	const print = bossGrade ? portraitTexture() : null;
-	const bossPlate = new T.MeshLambertMaterial(print ? { map: print, emissiveMap: print, emissive: '#fff1d8' } : { color: '#975654' });
+	const bossPlate = new T.MeshLambertMaterial(print ? { map: print, emissiveMap: print, emissive: printRest } : { color: '#975654' });
 	let core, poseProxy;
 	if (bossGrade) {
 		// Fill this unused opening only during the hunt, in the surrounding brick.
@@ -437,21 +461,12 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	bossKey.name = 'boss_key';
 	bossKey.position.copy(hole).addScaledVector(motionAxis, BOSS_KEY.offset);
 	bossKey.visible = false;
-	// Rim: from in front of the hero and above, so only edges turned away from the camera catch it.
-	f.camera.updateMatrixWorld(true);
-	const heroCentre = new T.Box3().setFromObject(hero).getCenter(new T.Vector3());
-	const rim = new T.SpotLight(BOSS_RIM.color, 0, BOSS_RIM.distance, BOSS_RIM.angle, BOSS_RIM.penumbra, BOSS_RIM.decay);
-	rim.name = 'boss_rim';
-	rim.position.copy(heroCentre).addScaledVector(f.camera.getWorldDirection(new T.Vector3()), BOSS_RIM.ahead)
-		.addScaledVector(f.camera.up, BOSS_RIM.above);
-	rim.target.position.copy(heroCentre);
-	rim.visible = false;
-	if (bossGrade) scene.add(bossKey, rim, rim.target);
+	if (bossGrade) scene.add(bossKey);
 	// Firing-zone lamps (reels 1 and 2): a ray from the stop camera through the middle
 	// opening of the column finds the first surface behind it, and the lamp hangs at
 	// FIRING_LAMP.depth of that distance, so it lights the room and not a wall's back face.
-	// The moving pieces (symbols, shutters, lamp insets, frames) are not surfaces.
-	const moving = new Set(cellMeshes.flatMap(c => [c.actor, c.root, c.lamp, c.rim]));
+	// Ignore fittings: the probe is for the back wall, not the aperture trim.
+	const moving = new Set([huntJambs, ...cellMeshes.flatMap(c => [c.actor, c.root, c.lamp, c.rim])]);
 	const probe = new T.Raycaster();
 	// Cast against the Boss Hunt layout: the warehouse backdrop stands where Boss Hunt puts
 	// it (BOSS_BACKDROP), so the column 1 lamp hangs in its room, not in the reveal. The
@@ -480,6 +495,8 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		const lift = state.phase === 'tier' && state.bannerSince != null ?
 			Math.sin(Math.PI * Math.max(0, Math.min(1, (at - state.bannerSince) / 750))) : 0;
 		const boss = state.boss;
+		const graded = bossGrade && Boolean(boss);
+		lightForHunt(graded);
 		const push = state.phase === 'boss-breach' && !reduced ? 1 - (1 - progress(BOSS_KEY.ramp)) ** 3 : 1;
 		breach.visible = Boolean(boss);
 		scene.background.set(boss ? bossGrade ? BOSS_BACKGROUND : '#2b1a24' : NIGHT);
@@ -497,7 +514,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		hero.position.copy(f.camera.position).sub(stop);
 		arm.rotation.z = 0;
 		for (const [i, cell] of cellMeshes.entries()) {
-			const { a, actor, rim, root, lamp, unit, base } = cell;
+			const { a, actor, rim, root, panel, lamp, unit, base } = cell;
 			const start = state.landed[a.column];
 			const symbol = state.grid?.[a.column]?.[a.row];
 			const settled = state.phase === 'settled';
@@ -510,12 +527,14 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			const fade = clamp(age / (baseBeat ? baseLanding.open : 145));
 			const closeAge = closing ? reduced ? Infinity : at - state.closeAt : 0;
 			const closeT = baseBeat ? clamp((closeAge - baseSettle.dim) / (baseSettle.closed - baseSettle.dim)) : clamp(closeAge / 145);
-			const reveal = !landed ? 0 : (reduced ? 1 : 1 - (1 - fade) ** 2) * (1 - closeT ** 2);
+			const firingCell = a.column < 2;
+			const reveal = !landed || (graded && !firingCell) ? 0 : (reduced ? 1 : 1 - (1 - fade) ** 2) * (1 - closeT ** 2);
 			const emerge = !landed ? 0 : !baseBeat || reduced ? 1 : clamp((age - baseLanding.emerge) / (baseLanding.ready - baseLanding.emerge));
 			backlights?.setLevel(i, .14 + .86 * roomWake(start, at, reduced) * (1 - closeT ** 2));
 			root.scale.y = a.row === 2 ? 1 : Math.max(.001, 1 - reveal);
 			if (a.row === 2) cell.setDoorWidth(Math.cos(reveal * Math.PI / 2));
-			root.visible = (!boss || a.column < 2) && (a.row === 2 ? reveal < .99 : reveal < .999);
+			root.visible = (graded ? cell !== mount : !boss || firingCell) && (a.row === 2 ? reveal < .99 : reveal < .999);
+			panel.material = (graded ? huntPanels : panelMaterials)[Number(a.row === 2)];
 			actor.visible = Boolean(symbol && reveal > .35 && emerge > 0);
 			// Each kind is one merged body, so landing a symbol swaps geometry rather
 			// than building a figure, and the draw call count stays flat.
@@ -540,7 +559,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 				// four changing point lights. Keep the pool for the review and Boss Hunt.
 				if (lit && !backlights) burning.push({ cell, level, start });
 			}
-			rim.material = selected || cue ? marked : baseBeat ? dim : reveal > 0 && !closing ? live : dim;
+			rim.material = graded ? edges : selected || cue ? marked : baseBeat ? dim : reveal > 0 && !closing ? live : dim;
 		}
 		const target = cellMeshes[state.target];
 		// Hand the six pooled lights to the most recently lit rooms, so the live-light
@@ -562,11 +581,13 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		burning.length = 0;
 		// Boss Hunt grade, driven by the recorded round state: main.mjs sets state.boss from
 		// the timeline's boss beats (boss-breach to boss-exit) and clears it at the result.
-		const graded = bossGrade && Boolean(boss);
 		if (backlights) backlights.object.visible = !graded;
+		if (huntJambs) huntJambs.visible = graded;
 		const mood = !graded && state.phase !== 'settled' ? state.feature?.kind : null;
 		if (bossGrade) {
-			for (const light of streetLamps) light.visible = !graded;
+			// Keep one low real gas pool; the far lamp still has a flame, halo and
+			// reflection. Both firing banks and the portrait key fit under six lights.
+			for (const [i, light] of streetLamps.entries()) light.visible = !graded || i === 0;
 			moon.intensity = moonLevel * (graded ? BOSS_KEEP : mood === 'descent' ? .58 : 1);
 			fill.intensity = fillLevel * (graded ? BOSS_KEEP : mood ? 1.16 : 1);
 			moon.color.set(mood === 'nightWatch' ? '#ac9bf6' : mood === 'descent' ? '#74c5b1' : library ? '#a8c6e8' : '#95c8e6');
@@ -597,15 +618,13 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			}
 			// The key ramps with the breach push and gutters once the tier is killed.
 			key = push * (boss.hp === 0 ? BOSS_KEY.kill : 1);
-			const hit = !reduced && state.phase === 'boss-impact' && boss.damage > 0 ? 1 - progress(240) : 0;
+			const hit = portraitHit(state, at, reduced);
 			glowSprite.material.opacity = key * BOSS_GLOW.opacity;
-			bossPlate.emissive.set(hit > 0 ? '#ff6047' : '#fff1d8');
+			bossPlate.emissive.copy(printRest).lerp(printImpact, hit);
 			bossPlate.emissiveIntensity = BOSS_GLOW.emissive + BOSS_GLOW.emissiveGain * key + BOSS_GLOW.hitGain * hit;
 		}
 		bossKey.visible = key > 0;
 		bossKey.intensity = BOSS_KEY.intensity * key;
-		rim.visible = graded;
-		rim.intensity = graded ? BOSS_RIM.intensity : 0;
 		grade.active = graded;
 		grade.key = Number(key.toFixed(3));
 		if (!reduced && target && ['aim', 'fire', 'impact', 'hit'].includes(state.phase)) {
@@ -624,7 +643,7 @@ const shared = new Set([live, marked, closed, dim, glowSprite.geometry, muzzleGl
 	const burning = [];
 	function dispose() {
 		print?.dispose();
-		const seen = new Set(roomBounce?.bounce);
+		const seen = new Set([...(roomBounce?.bounce ?? []), ...huntPanels, ...panelMaterials.filter(m => m !== closed)]);
 		seen.add(creatureSkin);
 		seen.add(noBody);
 		for (const material of seen) material.dispose();
@@ -645,7 +664,7 @@ const shared = new Set([live, marked, closed, dim, glowSprite.geometry, muzzleGl
 	// lists what is actually lit, for the B3.4 ceiling.
 	const lights = () => liveLights(scene).map(l => ({ type: l.type, name: l.name || undefined,
 		intensity: Number(l.intensity.toFixed(3)), ...(l.distance != null && { distance: l.distance }) }));
-	const bossRig = { key: bossKey, rim, glow: glowSprite, firing, streetLamps, lampPool, moon, fill };
+	const bossRig = { key: bossKey, glow: glowSprite, firing, streetLamps, lampPool, moon, fill };
 	return { ...f, scene, pose, dispose, cellMeshes, heroSamples, street, walls, floor, hero, breach: { group: breach, core },
 		grade, lights, bossRig, backdrop: massing.backdrop };
 }

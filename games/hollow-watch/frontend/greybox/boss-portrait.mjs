@@ -23,6 +23,15 @@ function inside(x, y, polygon) {
 	}
 	return hit;
 }
+
+// One short envelope per recorded damaging impact, never an aim/fire cue.
+const INK_SETTLE_MS = 240;
+export function portraitHit(state, at, reduced) {
+	if (reduced || state.phase !== 'boss-impact' || !(state.boss?.damage > 0)) return 0;
+	const age = at - state.since;
+	return age >= 0 && age < INK_SETTLE_MS ? 1 - age / INK_SETTLE_MS : 0;
+}
+
 export function portraitTexture() {
 	const w = 144, h = 192, data = new Uint8ClampedArray(w * h * 4);
 	const palette = colors.map(hex => parseInt(hex.slice(1), 16));

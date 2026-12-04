@@ -3,9 +3,21 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { inside, project } from './layout.mjs';
 import { buildWorld } from './scene.mjs';
+import { investigatorLight } from './world-investigator.mjs';
 
 const layout = JSON.parse(readFileSync(new URL('../../layout/hollow-watch-layout.json', import.meta.url)));
 const state = () => ({ phase: 'idle', since: 0, landed: [], hits: new Set(), hitTimes: new Map(), scatter: new Set() });
+
+test('the investigator keeps soft front fill and takes a rim only on the firing side', () => {
+	const facingRooms = investigatorLight(1, 0, 0);
+	const away = investigatorLight(-1, 0, 0);
+	const backOfCoat = investigatorLight(0, 0, 1);
+	assert.ok(backOfCoat.fill > away.fill && away.fill > 0);
+	assert.ok(facingRooms.key > .5 && facingRooms.rim > .8);
+	assert.equal(away.key + away.rim, 0);
+	assert.equal(backOfCoat.rim, 0);
+	assert.ok(investigatorLight(.8, 0, .6).rim < .1 * facingRooms.rim);
+});
 
 for (const [mode, width, height] of [['16x9', 1280, 720], ['9x16', 360, 640]]) {
 	test(`${mode}: the two-mesh Investigator never enters an opening during the round`, () => {

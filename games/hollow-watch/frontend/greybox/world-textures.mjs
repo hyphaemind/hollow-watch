@@ -137,6 +137,20 @@ export function apertureMap(kind) {
 		for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
 			const u = (x + .5) / w, v = (y + .5) / h, i = (y * w + x) * 4;
 			const grain = tileNoise(u * 3, v, 9, 361), speckle = hash(x, y, 71);
+			if (kind === 'boss-room') {
+				const x = Math.abs(u - .67), y = v - .80;
+				const spread = .17 + .39 * Math.max(0, -y);
+				const pool = Math.exp(-((x / spread) ** 2) - 3.0 * Math.abs(y));
+				const wainscot = v < .29 ? .57 + .10 * smooth(wrap(u * 9, 1) * 7) : v < .32 ? .51 : 1;
+				const corner = .4 + .60 * smooth(Math.min(u, 1 - u) * 8);
+				const stains = tileNoise(u, v, 5, 191) * 18 + grain * 14 + speckle * 8;
+				const n = (63 + 132 * pool + stains) * corner * wainscot;
+				if (x < .084 && y > .014 && y < .05) rgba(data, i, 74, 54, 45);
+				else if (x < .040 && y > -.060 && y <= .014) rgba(data, i, 255, 228 + 24 * speckle, 168 + 66 * speckle);
+				else if (x < .052 && y > -.073 && y <= -.060) rgba(data, i, 90, 66, 49);
+				else rgba(data, i, n, n * .78, n * .58);
+				continue;
+			}
 			if (kind === 'room') {
 				const lamp = Math.exp(-4.1 * ((u - .50) ** 2 + (v - .75) ** 2));
 				const frameShadow = smooth(Math.min(u, 1 - u) * 9);
@@ -145,14 +159,20 @@ export function apertureMap(kind) {
 				rgba(data, i, n, n * .61, n * .31);
 				continue;
 			}
-			const door = kind === 'door', rail = Math.min(u, 1 - u) < .118 || Math.min(v, 1 - v) < .074;
+			const door = kind === 'door' || kind === 'boss-door';
+			const barred = kind === 'boss-door' || kind === 'boss-shutter';
+			const rail = Math.min(u, 1 - u) < .118 || Math.min(v, 1 - v) < .074;
 			const mutedRail = .5 + .5 * Number(v > .08 && v < .925 && Math.min(u, 1 - u) > .035);
 			const division = Math.abs(u - .5) < .022 || Math.abs(v - .54) < .033;
 			const slat = wrap(v * 17, 1), plank = wrap(u * 5, 1);
-			const transom = door && !division && !rail && v > .63 && v < .87 && Math.abs(v - .746) > .013;
+			const transom = kind === 'door' && !division && !rail && v > .63 && v < .87 && Math.abs(v - .746) > .013;
 			const nail = rail && Math.hypot((Math.min(u, 1 - u) - .081), (Math.abs(v - .5) - .342) * 1.35) < .015;
 			const level = 17 + 13 * grain + 5 * speckle;
-			if (nail) rgba(data, i, 109, 91, 58);
+			const brace = Math.abs(v - .15 - .70 * u);
+			if (barred && brace < .054 && !rail) {
+				const n = 49 + 20 * grain + 8 * speckle + (brace > .039 ? v > .15 + .70 * u ? 15 : -21 : 0);
+				rgba(data, i, n * 1.16, n, n * 1.01);
+			} else if (nail) rgba(data, i, 109, 91, 58);
 			else if (transom) {
 				const lamplight = (.25 + .68 * Math.exp(-8 * ((u - .47) ** 2 + (v - .78) ** 2))) * (.76 + .24 * grain);
 				rgba(data, i, 36 + 68 * lamplight, 28 + 38 * lamplight, 28 + 8 * lamplight);
@@ -165,6 +185,8 @@ export function apertureMap(kind) {
 			} else if (slat < .12) rgba(data, i, 55 + 24 * grain, 37 + 15 * grain, 25 + 5 * grain);
 			else rgba(data, i, level + 10 * slat, level + 14 * slat, level + 18 * slat);
 		}
-		return texture(data, w, h);
+		const map = texture(data, w, h);
+		if (kind === 'boss-room') map.channel = 2;
+		return map;
 	});
 }

@@ -5,6 +5,7 @@ import * as T from 'three';
 import { buildWorld } from './scene.mjs';
 import { buildTimeline } from './timeline.mjs';
 import { BOSS_BACKDROP, BOSS_GLOW, BOSS_GRADE, BOSS_KEEP, BOSS_KEY, FIRING_LAMP, liveLights } from './boss-grade.mjs';
+import { portraitHit } from './boss-portrait.mjs';
 
 const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const layout = json('../../layout/hollow-watch-layout.json');
@@ -19,7 +20,8 @@ const snapped = (book, step) => ({
 	grid: step.boss?.firingGrid ?? book[0].grid,
 	landed: step.phase === 'boss-breach' ? [] : step.boss ? [0, 70] : [0, 0, 0, 0, 0],
 });
-// Everything the grade touches, so a Base frame can be compared before and after a Hunt.
+const coat = world => world.hero.getObjectByName('Coat and fedora').geometry;
+// State restored on exit, including materials that never touch the lighting rig.
 const snapshot = world => ({
 	background: world.scene.background.getHex(),
 	fog: [world.scene.fog.color.getHex(), world.scene.fog.density],
@@ -27,8 +29,35 @@ const snapshot = world => ({
 		l.position.toArray(), l.color.getHex()]),
 	poolColors: world.bossRig.lampPool.map(light => light.color.getHex()),
 	breach: world.breach.group.visible,
+	hero: Array.from(coat(world).attributes.color.array),
+	panels: world.cellMeshes.map(c => [c.root.visible, c.panel.material.map?.id, c.rim.material.type]),
+	practicals: world.scene.children.filter(o => ['harbor_lamp_halo', 'harbor_wet_reflection', 'harbor_moon_sky'].includes(o.name))
+		.map(o => [o.visible, o.material.opacity, o.material.color.getHex()]),
 });
 const lamps = world => liveLights(world.scene).filter(l => l.isPointLight || l.isSpotLight);
+
+test('the portrait envelope runs only at recorded damaging impacts and settles without pulsing', () => {
+	const impact = { phase: 'boss-impact', since: 100, boss: { damage: 10 } };
+	assert.deepEqual([99, 100, 220, 340, 400].map(at => portraitHit(impact, at, false)), [0, 1, .5, 0, 0]);
+	assert.equal(portraitHit(impact, 100, true), 0);
+	assert.equal(portraitHit({ ...impact, boss: { damage: 0 } }, 100, false), 0);
+	for (const phase of ['boss-grid', 'aim', 'fire', 'boss-clear', 'boss-exit']) {
+		assert.equal(portraitHit({ ...impact, phase }, 100, false), 0);
+	}
+});
+
+test('none of the recorded hunts can start four portrait reactions within one second', () => {
+	for (const name of HUNTS) {
+		let at = 0;
+		const pulses = [];
+		for (const step of buildTimeline(cases[name].events)) {
+			if (portraitHit({ ...step, since: at }, at, false)) pulses.push(at);
+			at += step.ms ?? 0;
+		}
+		assert.ok(pulses.length > 0, name);
+		assert.ok(pulses.every((start, i) => i < 3 || start - pulses[i - 3] >= 1000), name);
+	}
+});
 
 for (const [mode, width] of aspects) {
 	test(`${mode}: every recorded Boss Hunt beat is graded and stays inside the B3.4 light ceiling`, () => {
@@ -42,7 +71,13 @@ for (const [mode, width] of aspects) {
 						assert.equal(world.grade.active, true, `${key} ${step.phase}`);
 						assert.ok(lamps(world).length <= 6, `${key} ${step.phase}: ${lamps(world).length} lamps`);
 						assert.ok(liveLights(world.scene).length <= 6, `${key} ${step.phase}: ${liveLights(world.scene).length} lights`);
-						assert.ok(world.bossRig.streetLamps.every(l => !l.visible), 'street lamps blow out');
+						const [near, far] = world.bossRig.streetLamps;
+						assert.ok(near.visible && near.intensity > 0 && !far.visible, 'one low street pool, not two competing keys');
+						for (const name of ['harbor_lamp_halo', 'harbor_wet_reflection']) {
+							const practicals = world.scene.children.filter(o => o.name === name);
+							assert.equal(practicals.length, 2);
+							assert.ok(practicals.every(o => o.visible && o.material.opacity > 0));
+						}
 						assert.equal(world.scene.fog.density, BOSS_GRADE.density);
 					}
 				}
@@ -58,7 +93,7 @@ for (const [mode, width] of aspects) {
 				for (const step of buildTimeline(book).filter(s => s.phase && !s.boss)) {
 					world.pose(snapped(book, step), 10000, true);
 					assert.equal(world.grade.active, false, `${key} ${step.phase}`);
-					assert.equal(world.bossRig.key.visible || world.bossRig.rim.visible, false);
+					assert.equal(world.bossRig.key.visible, false);
 				}
 			}
 		} finally { world.dispose(); }
@@ -99,7 +134,7 @@ for (const [mode, width] of aspects) {
 		try {
 			const book = cases.boss_tier_1.events;
 			const steps = buildTimeline(book);
-			const { key, rim, moon, fill, lampPool, firing } = world.bossRig;
+			const { key, moon, fill, lampPool, firing, streetLamps } = world.bossRig;
 			const breach = steps.find(s => s.phase === 'boss-breach');
 			// The key ramps with the 550 ms breach push and is full when motion is reduced.
 			world.pose({ ...snapped(book, breach), since: 0 }, 0, false);
@@ -108,13 +143,15 @@ for (const [mode, width] of aspects) {
 			assert.equal(key.intensity, BOSS_KEY.intensity);
 			assert.equal(key.distance, BOSS_KEY.range[mode]);
 			assert.ok(BOSS_KEY.range['9x16'] < BOSS_KEY.range['16x9'] && BOSS_KEY.range['16x9'] < 1.5);
-			assert.ok(rim.visible && rim.intensity > 0);
+			assert.ok(Array.from(coat(world).attributes.color.array).some((v, i, rgb) => i % 3 === 0 && v > 2 * rgb[i + 2]),
+			'the warm rim is baked into the Investigator instead of using another light');
 			const grid = steps.find(s => s.phase === 'boss-grid');
 			world.pose(snapped(book, grid), 10000, true);
 			assert.equal(world.scene.fog.color.getHexString(), BOSS_GRADE.fog.slice(1));
 			const base = buildWorld(layout, mode, width);
 			assert.ok(Math.abs(moon.intensity - base.bossRig.moon.intensity * BOSS_KEEP) < 1e-12);
 			assert.ok(Math.abs(fill.intensity - base.bossRig.fill.intensity * BOSS_KEEP) < 1e-12);
+		assert.ok(streetLamps[0].intensity < .5 * base.bossRig.streetLamps[0].intensity);
 			base.dispose();
 			for (const c of [0, 1]) {
 				const light = lampPool[c];
@@ -150,14 +187,42 @@ for (const [mode, width] of aspects) {
 			assert.deepEqual(glow.scale.toArray(), [BOSS_GLOW.width, BOSS_GLOW.height, 1]);
 			assert.ok(glow.scale.x < w && glow.scale.y < h && glow.scale.y > glow.scale.x);
 			const idle = core.material.emissiveIntensity, centre = core.position.clone();
+			const neutral = core.material.emissive.getHex();
 			world.pose(snapped(cases.boss_failed.events, hit), 20, false);
 			assert.ok(core.material.emissiveIntensity > idle);
+			assert.notEqual(core.material.emissive.getHex(), neutral);
 			world.pose(snapped(cases.boss_failed.events, miss), 20, false);
 			assert.equal(core.material.emissiveIntensity, idle);
+			assert.equal(core.material.emissive.getHex(), neutral);
+			world.pose(snapped(cases.boss_failed.events, hit), 20, true);
+			assert.equal(core.material.emissiveIntensity, idle);
+			assert.equal(core.material.emissive.getHex(), neutral);
 			world.pose(snapped(book, steps.find(s => s.phase === 'boss-clear')), 1000, false);
 			assert.ok(core.position.equals(centre) && core.scale.equals(new T.Vector3(1, 1, 1)));
 		} finally { world.dispose(); }
 	});
+
+	test(`${mode}: unused openings keep opaque closures while the two recorded firing columns open`, () => {
+	const world = buildWorld(layout, mode, width);
+	try {
+		const book = cases.boss_tier_3.events;
+		const step = buildTimeline(book).find(s => s.phase === 'boss-grid');
+		const state = snapped(book, step);
+		world.pose(state, 0, true);
+		assert.ok(world.cellMeshes.filter(c => c.a.column === 1).every(c => c.root.visible));
+		world.pose(state, 300, true);
+		for (const c of world.cellMeshes) {
+			const { column, row } = c.a;
+			const closed = column >= 2 && !(column === 2 && row === 1);
+			assert.equal(c.root.visible, closed, c.a.id);
+			if (closed) {
+				assert.ok(c.panel.material.map && !c.panel.material.transparent && c.panel.material.depthWrite);
+				assert.equal(c.actor.visible, false);
+			}
+		}
+		assert.equal(world.scene.getObjectByName('boss_room_jambs').visible, true);
+	} finally { world.dispose(); }
+});
 
 	// Reel 2 occlusion: the first static surface behind each column 1 opening, from the stop camera.
 	const behind = (world, column, row) => {

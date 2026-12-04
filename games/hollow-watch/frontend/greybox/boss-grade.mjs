@@ -1,25 +1,21 @@
 import * as T from 'three';
 
-// Boss Hunt grade for the live game. The values are the ones validated on the harbor
-// review page (docs/P3_BOSS_GRADE_CHECKPOINT.md); harbor-look.mjs itself is not used,
-// because main.mjs does not mount it. B1: "Boss Hunt = deep red"; B6.4: the lamps blow
-// out on the breach and reels 1 and 2 are the firing zone.
+// Keep the alley's shadow detail. The practicals and portrait, not crushed blacks,
+// give the firing zone its contrast against the moonlit facade.
 export const BOSS_GRADE = {
-	exposure: .78, contrast: 1.7, pivot: .1, lift: 0,
-	fog: '#0b0304', density: .034, tint: '#0c0103', vignette: .62,
+	exposure: .86, contrast: 1.03,
+	fog: '#30202a', density: .044, tint: '#ffd0cb', vignette: .30,
 };
-export const BOSS_BACKGROUND = '#060203';
-// Moon key and sky fill keep 10 percent; the street gas lamps blow out (B6.4).
-export const BOSS_KEEP = .1;
+export const BOSS_BACKGROUND = '#211822';
+// The street practicals remain visible; the moon and sky carry the ambient light.
+export const BOSS_KEEP = .73;
 // A wall print, not a body. Short edge is the facade hanging-board drop beside
 // a 1.43 m window (.55 * height - .08); turn it upright in a 3:4 frame.
 export const BOSS_FRAME = { width: .72, height: .96, depth: .04 };
 // The narrower portrait camera needs less world-space reach for the same screen spill.
 export const BOSS_KEY = { color: '#f1b887', range: { '16x9': 1.25, '9x16': .50 }, offset: .38, intensity: .65, decay: 2, kill: .35, ramp: 550 };
 // Absolute metres, inside the printed border. Only the ink flashes on a damaging hit.
-export const BOSS_GLOW = { emissive: .34, emissiveGain: .24, hitGain: 1.8, opacity: .24, width: .56, height: .78 };
-// One warm rim on the hero, from in front and above, so only edges turned away catch it.
-export const BOSS_RIM = { color: '#ffb36b', intensity: 10, distance: 3.6, angle: .24, penumbra: .55, decay: 1, ahead: 1.2, above: 1.8 };
+export const BOSS_GLOW = { emissive: .29, emissiveGain: .17, hitGain: .82, opacity: .12, width: .56, height: .78 };
 // Firing-zone room lamps (reels 1 and 2): hung at this fraction of the ray-cast depth to
 // the first surface behind the middle opening of the column, with the longer reach. The
 // intensity is the Base room pool's full level (scene.mjs), not a new value.
@@ -66,8 +62,8 @@ export function makeGradePass() {
 	const material = new T.ShaderMaterial({
 		uniforms: {
 			frame: { value: null },
-			exposure: { value: g.exposure }, contrast: { value: g.contrast }, pivot: { value: g.pivot },
-			lift: { value: g.lift }, shadowTint: { value: new T.Color(g.tint) }, vignette: { value: g.vignette },
+			exposure: { value: g.exposure }, contrast: { value: g.contrast },
+			shadowTint: { value: new T.Color(g.tint) }, vignette: { value: g.vignette },
 		},
 		vertexShader: `
 varying vec2 vUv;
@@ -79,8 +75,6 @@ void main() {
 uniform sampler2D frame;
 uniform float exposure;
 uniform float contrast;
-uniform float pivot;
-uniform float lift;
 uniform vec3 shadowTint;
 uniform float vignette;
 varying vec2 vUv;
@@ -89,10 +83,10 @@ void main() {
 	#ifdef TONE_MAPPING
 	lit = toneMapping(lit);
 	#endif
-	lit *= exposure;
-	lit = max(vec3(0.0), (lit - pivot) * contrast + pivot + lift);
-	float shade = 1.0 - clamp(dot(lit, vec3(0.2126, 0.7152, 0.0722)) * 3.2, 0.0, 1.0);
-	lit += shadowTint * shade;
+	float luma = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+	float shade = 1.0 - smoothstep(0.03, 0.50, luma);
+	lit *= exposure * pow(max(luma, 0.001) / 0.18, contrast - 1.0);
+	lit *= mix(vec3(1.0), shadowTint, 0.44 * shade);
 	vec2 ndc = vUv * 2.0 - 1.0;
 	lit *= 1.0 - vignette * smoothstep(0.55, 1.65, dot(ndc, ndc));
 	gl_FragColor = vec4(max(vec3(0.0), lit), 1.0);

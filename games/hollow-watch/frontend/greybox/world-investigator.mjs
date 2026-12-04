@@ -2,6 +2,19 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const INVESTIGATOR_DEPTH = 3;
+const ambient = new T.Color('#859da5');
+const baseEdge = new T.Color('#a4b7a9');
+const bossEdge = new T.Color('#e4a871');
+
+// Camera-local normals: +X faces the rooms, +Z faces the viewer. The broad fill
+// keeps the back of the coat whole while only grazing surfaces catch the warm key.
+export function investigatorLight(x, y, z) {
+	return {
+		fill: .75 + .17 * Math.max(0, .32 * y + .95 * z),
+		key: Math.max(0, .87 * x + .40 * y - .29 * z) ** 2,
+		rim: Math.max(0, .97 * x + .24 * y) ** 3 * (1 - Math.abs(z)) ** 2,
+	};
+}
 
 export function investigator(f) {
 	const distance = INVESTIGATOR_DEPTH;
@@ -16,14 +29,19 @@ export function investigator(f) {
 	body.quaternion.copy(f.camera.quaternion);
 	rig.add(body);
 
-	let parts = [];
+	let parts = [], huntColors = [];
+	const meshes = [];
 	const add = (shape, ink, rim = null) => {
 		const geometry = shape.index ? shape.toNonIndexed() : shape;
 		const c = new T.Color(ink), edge = new T.Color(rim ?? ink), color = [];
 		const normals = geometry.attributes.normal;
+		const base = new T.Color(), hunt = new T.Color();
 		for (let i = 0; i < normals.count; i++) {
-			const exposure = Math.max(0, .83 * normals.getX(i) + .44 * normals.getY(i) - .12 * normals.getZ(i));
-			color.push(c.r + (edge.r - c.r) * exposure ** 2, c.g + (edge.g - c.g) * exposure ** 2, c.b + (edge.b - c.b) * exposure ** 2);
+			const { fill, key, rim } = investigatorLight(normals.getX(i), normals.getY(i), normals.getZ(i));
+			base.copy(c).multiplyScalar(fill).lerp(ambient, .032).lerp(edge, .30 * key).lerp(baseEdge, .15 * rim);
+			hunt.copy(c).multiplyScalar(fill).lerp(ambient, .048).lerp(edge, .42 * key).lerp(bossEdge, .32 * rim);
+			color.push(base.r, base.g, base.b);
+			huntColors.push(hunt.r, hunt.g, hunt.b);
 		}
 		geometry.deleteAttribute('uv');
 		geometry.setAttribute('color', new T.Float32BufferAttribute(color, 3));
@@ -61,11 +79,14 @@ export function investigator(f) {
 		add(new T.CylinderGeometry(narrow, wide, d.length(), 8).applyQuaternion(q).translate(...a.lerp(b, .5)), ink, rim);
 	};
 	const bronze = '#9a7350', canvas = '#263a43', slate = '#3b4b4a';
-	const material = new T.MeshLambertMaterial({ vertexColors: true, emissive: '#10191d', side: T.DoubleSide });
+	const material = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, side: T.DoubleSide });
 	const finish = name => {
 		const object = new T.Mesh(mergeGeometries(parts), material);
 		object.name = name;
+		const attribute = object.geometry.attributes.color.setUsage(T.DynamicDrawUsage);
+		meshes.push({ attribute, base: attribute.array.slice(), hunt: new Float32Array(huntColors) });
 		parts = [];
+		huntColors = [];
 		return object;
 	};
 	// Tailored long coat: structured shoulders, narrowed belt, heavy skirt and a rear vent.
@@ -106,5 +127,13 @@ export function investigator(f) {
 	const muzzle = new T.Object3D();
 	muzzle.position.copy(point(x, y, -.039)).sub(pivot);
 	arm.add(muzzle);
-	return { hero: rig, arm, muzzle };
+	let boss = false;
+	return { hero: rig, arm, muzzle, lightForHunt(active) {
+		if (active === boss) return;
+		boss = active;
+		for (const { attribute, base, hunt } of meshes) {
+			attribute.array.set(active ? hunt : base);
+			attribute.needsUpdate = true;
+		}
+	} };
 }

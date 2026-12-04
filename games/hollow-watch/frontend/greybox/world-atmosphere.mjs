@@ -101,21 +101,19 @@ export function harborAtmosphere({ scene, f, lamps, groundY }) {
 
 	return { pose(at, reduced, graded, grade) {
 		const time = reduced ? 0 : at / 1000;
-		sky.visible = silhouette.visible = !graded;
-		sky.material.color.set(grade === 'nightWatch' ? '#b5a0e9' : grade === 'descent' ? '#8adac9' : '#ffffff');
+		sky.material.color.set(graded ? '#b6a3ab' : grade === 'nightWatch' ? '#b5a0e9' : grade === 'descent' ? '#8adac9' : '#ffffff');
+		silhouette.material.color.set(graded ? '#bdabb3' : '#ffffff');
 		for (const [i, { object, rest, opacity }] of banks.entries()) {
-			object.visible = !graded;
 			object.position.copy(rest).addScaledVector(right, reduced ? 0 : Math.sin(time * (.17 + i * .09) + i) * (.8 + .45 * i));
-			object.material.opacity = opacity * (grade ? 1.65 : 1);
-			object.material.color.set(grade === 'nightWatch' ? '#756998' : grade === 'descent' ? '#5a9f89' : '#547f88');
+			object.material.opacity = opacity * (graded ? 1.16 : grade ? 1.65 : 1);
+			object.material.color.set(graded ? '#865464' : grade === 'nightWatch' ? '#756998' : grade === 'descent' ? '#5a9f89' : '#547f88');
 		}
 		for (const [i, { light, halo, reflection, intensity }] of practicals.entries()) {
 			const flicker = lampFlicker(at, i, reduced);
 			const gain = flicker * (grade === 'nightWatch' ? .72 : grade === 'descent' ? .60 : 1);
-			light.intensity = intensity * gain;
-			halo.visible = reflection.visible = !graded;
-			halo.material.opacity = .34 * gain;
-			reflection.material.opacity = .70 * gain;
+			light.intensity = intensity * (graded ? .34 : 1) * gain;
+			halo.material.opacity = (graded ? .25 : .34) * gain;
+			reflection.material.opacity = (graded ? .48 : .70) * gain;
 		}
 	} };
 }
