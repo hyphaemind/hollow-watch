@@ -1,0 +1,264 @@
+{
+ "modular_building_ground_floor_kit": [
+  {
+   "name": "vb3hcbpdw_LOD0_TIER2_000_MatID_1_0",
+   "dim": [
+    5.0,
+    0.7,
+    4.0
+   ],
+   "tris": 6021,
+   "mats": [
+    "Modular_Building_Ground_Floor_Kit_vb3hcbpdw_Mid"
+   ]
+  },
+  {
+   "name": "vb3hcbpdw_LOD0_TIER2_001_MatID_1_0",
+   "dim": [
+    4.0,
+    1.06,
+    4.0
+   ],
+   "tris": 6094,
+   "mats": [
+    "Modular_Building_Ground_Floor_Kit_vb3hcbpdw_Mid"
+   ]
+  },
+  {
+   "name": "vb3hcbpdw_LOD0_TIER2_002_MatID_1_0",
+   "dim": [
+    4.0,
+    0.69,
+    4.0
+   ],
+   "tris": 5967,
+   "mats": [
+    "Modular_Building_Ground_Floor_Kit_vb3hcbpdw_Mid"
+   ]
+  },
+  {
+   "name": "vb3hcbpdw_LOD0_TIER2_003_MatID_1_0",
+   "dim": [
+    0.5,
+    1.05,
+    4.0
+   ],
+   "tris": 343,
+   "mats": [
+    "Modular_Building_Ground_Floor_Kit_vb3hcbpdw_Mid"
+   ]
+  },
+  {
+   "name": "vb3hcbpdw_LOD0_TIER2_004_MatID_1_0",
+   "dim": [
+    1.24,
+    1.24,
+    4.0
+   ],
+   "tris": 1263,
+   "mats": [
+    "Modular_Building_Ground_Floor_Kit_vb3hcbpdw_Mid"
+   ]
+  },
+  {
+   "name": "vb3hcbpdw_LOD0_TIER2_005_MatID_1_0",
+   "dim": [
+    0.82,
+    0.82,
+    4.0
+   ],
+   "tris": 1602,
+   "mats": [
+    "Modular_Building_Ground_Floor_Kit_vb3hcbpdw_Mid"
+   ]
+  }
+ ],
+ "modular_building_1st_floor_kit": [
+  {
+   "name": "ulxqchsdw_LOD0_TIER2_000_MatID_1_0",
+   "dim": [
+    2.0,
+    0.44,
+    3.5
+   ],
+   "tris": 2835,
+   "mats": [
+    "Modular_Building_1st_Floor_Kit_ulxqchsdw_Mid"
+   ]
+  },
+  {
+   "name": "ulxqchsdw_LOD0_TIER2_001_MatID_1_0",
+   "dim": [
+    2.0,
+    0.43,
+    3.5
+   ],
+   "tris": 3202,
+   "mats": [
+    "Modular_Building_1st_Floor_Kit_ulxqchsdw_Mid"
+   ]
+  },
+  {
+   "name": "ulxqchsdw_LOD0_TIER2_002_MatID_1_0",
+   "dim": [
+    0.56,
+    0.56,
+    3.5
+   ],
+   "tris": 994,
+   "mats": [
+    "Modular_Building_1st_Floor_Kit_ulxqchsdw_Mid"
+   ]
+  },
+  {
+   "name": "ulxqchsdw_LOD0_TIER2_003_MatID_1_0",
+   "dim": [
+    0.87,
+    0.87,
+    3.5
+   ],
+   "tris": 1049,
+   "mats": [
+    "Modular_Building_1st_Floor_Kit_ulxqchsdw_Mid"
+   ]
+  },
+  {
+   "name": "ulxqchsdw_LOD0_TIER2_004_MatID_1_0",
+   "dim": [
+    0.5,
+    0.43,
+    3.5
+   ],
+   "tris": 565,
+   "mats": [
+    "Modular_Building_1st_Floor_Kit_ulxqchsdw_Mid"
+   ]
+  }
+ ],
+ "modular_building_roof_kit": [
+  {
+   "name": "vjrxedtdw_LOD0_TIER2_000_MatID_1_0",
+   "dim": [
+    3.5,
+    5.05,
+    5.5
+   ],
+   "tris": 1231,
+   "mats": [
+    "Modular_Building_Roof_Kit_vjrxedtdw_Mid"
+   ]
+  },
+  {
+   "name": "vjrxedtdw_LOD0_TIER2_001_MatID_1_0",
+   "dim": [
+    2.0,
+    5.05,
+    5.5
+   ],
+   "tris": 549,
+   "mats": [
+    "Modular_Building_Roof_Kit_vjrxedtdw_Mid"
+   ]
+  },
+  {
+   "name": "vjrxedtdw_LOD0_TIER2_002_MatID_1_0",
+   "dim": [
+    0.5,
+    5.05,
+    5.5
+   ],
+   "tris": 454,
+   "mats": [
+    "Modular_Building_Roof_Kit_vjrxedtdw_Mid"
+   ]
+  },
+  {
+   "name": "vjrxedtdw_LOD0_TIER2_003_MatID_1_0",
+   "dim": [
+    5.5,
+    5.5,
+    5.5
+   ],
+   "tris": 1428,
+   "mats": [
+    "Modular_Building_Roof_Kit_vjrxedtdw_Mid"
+   ]
+  },
+  {
+   "name": "vjrxedtdw_LOD0_TIER2_004_MatID_1_0",
+   "dim": [
+    5.08,
+    5.07,
+    5.5
+   ],
+   "tris": 1698,
+   "mats": [
+    "Modular_Building_Roof_Kit_vjrxedtdw_Mid"
+   ]
+  }
+ ],
+ "modular_building_trim_kit": [
+  {
+   "name": "vdjhfg2dw_LOD0_TIER2_000_MatID_1_0",
+   "dim": [
+    0.5,
+    0.58,
+    0.52
+   ],
+   "tris": 320,
+   "mats": [
+    "Modular_Building_Trim_Kit_vdjhfg2dw_Mid"
+   ]
+  },
+  {
+   "name": "vdjhfg2dw_LOD0_TIER2_001_MatID_1_0",
+   "dim": [
+    1.13,
+    1.13,
+    0.52
+   ],
+   "tris": 1330,
+   "mats": [
+    "Modular_Building_Trim_Kit_vdjhfg2dw_Mid"
+   ]
+  },
+  {
+   "name": "vdjhfg2dw_LOD0_TIER2_002_MatID_1_0",
+   "dim": [
+    0.95,
+    0.95,
+    0.52
+   ],
+   "tris": 606,
+   "mats": [
+    "Modular_Building_Trim_Kit_vdjhfg2dw_Mid"
+   ]
+  },
+  {
+   "name": "vdjhfg2dw_LOD0_TIER2_003_MatID_1_0",
+   "dim": [
+    3.0,
+    0.58,
+    0.52
+   ],
+   "tris": 1792,
+   "mats": [
+    "Modular_Building_Trim_Kit_vdjhfg2dw_Mid"
+   ]
+  }
+ ],
+ "street_cobblestone": [
+  {
+   "name": "sbeuj_LOD0_TIER2_000_MatID_1_0",
+   "dim": [
+    4.34,
+    4.85,
+    0.2
+   ],
+   "tris": 7563,
+   "mats": [
+    "Street_Cobblestone_sbeuj_Mid"
+   ]
+  }
+ ]
+}
