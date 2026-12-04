@@ -350,9 +350,11 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	// Moonlight is the key: high, behind and to the right, the only shadow caster.
 	// Fill stays low so the rooms, not the sky, carry the warmth. The textured albedos
 	// are far darker than the step 1 greys, so this is tuned against them, not the greybox.
-	const moon = new T.DirectionalLight(library ? '#a8c6e8' : '#95c8e6', library ? 3.4 : .87);
+	const moonInk = library ? '#a8c6e8' : '#75c8f9';
+	const fillInk = library ? '#4d6f8f' : '#87afdf';
+	const moon = new T.DirectionalLight(moonInk, library ? 3.4 : 1.03);
 	moon.castShadow = true;
-	const fill = new T.HemisphereLight(library ? '#4d6f8f' : '#71a6b4', library ? '#070b0d' : '#262748', library ? 1.1 : .66);
+	const fill = new T.HemisphereLight(fillInk, library ? '#070b0d' : '#402c63', library ? 1.1 : .72);
 	const [moonLevel, fillLevel] = [moon.intensity, fill.intensity];
 	scene.add(hero, moon, moon.target, fill);
 	scene.updateMatrixWorld(true);
@@ -604,8 +606,8 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			for (const [i, light] of streetLamps.entries()) light.visible = !graded || i === 0;
 			moon.intensity = moonLevel * (graded ? BOSS_KEEP : mood === 'descent' ? .58 : 1);
 			fill.intensity = fillLevel * (graded ? BOSS_KEEP : mood ? 1.16 : 1);
-			moon.color.set(mood === 'nightWatch' ? '#ac9bf6' : mood === 'descent' ? '#74c5b1' : library ? '#a8c6e8' : '#95c8e6');
-			fill.color.set(mood === 'nightWatch' ? '#8c85b9' : mood === 'descent' ? '#5a9891' : library ? '#4d6f8f' : '#71a6b4');
+			moon.color.set(mood === 'nightWatch' ? '#cf9bff' : mood === 'descent' ? '#71e1b2' : moonInk);
+			fill.color.set(mood === 'nightWatch' ? '#ac7aca' : mood === 'descent' ? '#559b90' : fillInk);
 			scene.fog.color.set(graded ? BOSS_GRADE.fog : mood === 'nightWatch' ? '#23223a' : mood === 'descent' ? '#122e2e' : NIGHT);
 			scene.fog.density = graded ? BOSS_GRADE.density : mood ? NIGHT_FOG * 1.13 : NIGHT_FOG;
 			// Reel 2's rooms: the backdrop steps back for Boss Hunt only, exact Base vertices otherwise.

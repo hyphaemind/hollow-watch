@@ -7,9 +7,15 @@ import { makeCues } from './cues.mjs';
 import { makeGradePass } from './boss-grade.mjs';
 import { canSkipResult, landingFrame } from './ui-motion.mjs';
 import { symbolArt, symbolLabel } from './ui-symbols.mjs';
+import { prepareHarborArt } from './world-textures.mjs';
 import gullWing from './art/gull-wing-horror.webp?inline';
 import tideCrawler from './art/tide-crawler.webp?inline';
 import bottomFeeder from './art/bottom-feeder.webp?inline';
+import harborBrick from './art/harbor-brick.webp?inline';
+import harborCobbles from './art/harbor-cobbles.webp?inline';
+import harborPlaster from './art/harbor-plaster.webp?inline';
+import harborSkyWide from './art/harbor-sky-wide.webp?inline';
+import harborSkyTall from './art/harbor-sky-tall.webp?inline';
 import recorded from 'virtual:recorded-preview';
 import './style.css';
 
@@ -546,8 +552,13 @@ async function start() {
 	// back to the flat greys, so the public preview build is unaffected.
 	const { loadMaterials } = await import('./materials.mjs');
 	look = await loadMaterials().catch(() => null);
+	const illustrated = !look && await prepareHarborArt({
+		brick: harborBrick, cobblestone: harborCobbles, plaster: harborPlaster,
+		'sky-16x9': harborSkyWide, 'sky-9x16': harborSkyTall,
+	});
 	if (look) stage.dataset.look = 'cc0';
-	diag.look = look ? `CC0 PBR · ${Object.keys(look.manifest).length} sets` : 'Greybox · flat greys';
+	else if (illustrated) stage.dataset.look = 'painted-harbor';
+	diag.look = look ? `CC0 PBR · ${Object.keys(look.manifest).length} sets` : illustrated ? 'Painted harbor' : 'Procedural harbor';
 	diag.materials = look?.manifest ?? null;
 	diag.render = () => world?.grade.active && gradePass ? { ...gradePass.info, graded: true } : { ...renderer.info.render, ...renderer.info.memory };
 	diag.lights = () => world?.lights();
@@ -557,7 +568,7 @@ async function start() {
 	// Step 2 output: AgX, sRGB, shadows on, exposure set so the greys sit mid-dark.
 	renderer.outputColorSpace = SRGBColorSpace;
 	renderer.toneMapping = AgXToneMapping;
-	renderer.toneMappingExposure = 1.45;
+	renderer.toneMappingExposure = 1.57;
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = PCFSoftShadowMap;
 	new ResizeObserver(resize).observe(stage);
@@ -574,7 +585,7 @@ async function start() {
 		$('balance').parentElement.hidden = true;
 		$('bet').parentElement.hidden = true;
 		menu.value = 'small_win';
-		setPhase('idle', 'Demo ready · Spin or Replay');
+		setPhase('idle', 'Ready');
 		setBusy(false);
 		return;
 	}

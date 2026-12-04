@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { atmosphereMap } from './world-textures.mjs';
+import { atmosphereMap, harborSkyMap } from './world-textures.mjs';
 import { lampFlicker, reflectionShimmer } from './world-motion.mjs';
 import { harborRain } from './world-rain.mjs';
 
@@ -7,7 +7,8 @@ export function harborAtmosphere({ scene, f, lamps, groundY }) {
 	const phone = f.mode === '9x16';
 	const skyDepth = 75;
 	const sky = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({
-		map: atmosphereMap('sky', phone ? [.63, .125] : [.60, .047], f.camera.aspect), fog: false, toneMapped: false,
+		map: harborSkyMap(f.mode) ?? atmosphereMap('sky', phone ? [.63, .125] : [.60, .047], f.camera.aspect),
+		fog: false, toneMapped: false,
 	}));
 	sky.name = 'harbor_moon_sky';
 	sky.position.copy(f.cast([.5, .5], skyDepth));
@@ -77,8 +78,8 @@ export function harborAtmosphere({ scene, f, lamps, groundY }) {
 		scene.add(object);
 		return { object, rest: object.position.clone(), opacity };
 	};
-	const banks = [mist(phone ? .63 : .92, phone ? .19 : .46, 29, phone ? [17, 3.8] : [22, 3.4], .27),
-		mist(.54, phone ? .72 : .80, 8.7, phone ? [7.4, .44] : [12, .48], .21)];
+	const banks = [mist(phone ? .63 : .92, phone ? .19 : .46, 29, phone ? [17, 3.8] : [22, 3.4], .33),
+		mist(.54, phone ? .72 : .80, 8.7, phone ? [7.4, .44] : [12, .48], .25)];
 	const reflectionGeometry = new T.PlaneGeometry(1, 1);
 	const right = new T.Vector3(1, 0, 0).applyQuaternion(f.camera.quaternion);
 	const rain = harborRain(f);
@@ -105,19 +106,19 @@ export function harborAtmosphere({ scene, f, lamps, groundY }) {
 	return { pose(at, reduced, graded, grade) {
 		const time = reduced ? 0 : at / 1000;
 		rain.pose(at, reduced, graded);
-		sky.material.color.set(graded ? '#b6a3ab' : grade === 'nightWatch' ? '#b5a0e9' : grade === 'descent' ? '#8adac9' : '#ffffff');
+		sky.material.color.set(graded ? '#bb859c' : grade === 'nightWatch' ? '#d996ff' : grade === 'descent' ? '#82ebbe' : '#ffffff');
 		silhouette.material.color.set(graded ? '#bdabb3' : '#ffffff');
 		for (const [i, { object, rest, opacity }] of banks.entries()) {
 			object.position.copy(rest).addScaledVector(right, reduced ? 0 : Math.sin(time * (.17 + i * .09) + i) * (.8 + .45 * i));
 			object.material.opacity = opacity * (graded ? 1.16 : grade ? 1.65 : 1);
-			object.material.color.set(graded ? '#865464' : grade === 'nightWatch' ? '#756998' : grade === 'descent' ? '#5a9f89' : '#547f88');
+			object.material.color.set(graded ? '#ad546c' : grade === 'nightWatch' ? '#a27ac1' : grade === 'descent' ? '#66ae8d' : '#58a5ac');
 		}
 		for (const [i, { light, halo, reflection, rest, width, intensity }] of practicals.entries()) {
 			const flicker = lampFlicker(at, i, reduced);
 			const shimmer = reflectionShimmer(at, i, reduced);
 			const gain = flicker * (grade === 'nightWatch' ? .72 : grade === 'descent' ? .60 : 1);
 			light.intensity = intensity * (graded ? .34 : 1) * gain;
-			halo.material.opacity = (graded ? .25 : .34) * gain;
+			halo.material.opacity = (graded ? .25 : .43) * gain;
 			reflection.position.copy(rest).addScaledVector(right, .037 * shimmer);
 			reflection.scale.x = width * (1 + .067 * shimmer);
 			reflection.material.opacity = (graded ? .48 : .70) * gain * (1 + .081 * shimmer);

@@ -18,6 +18,7 @@ export function tileNoise(u, v, period, seed) {
 }
 
 const cache = new Map();
+const harborArt = new Map();
 const cached = (key, build) => {
 	if (!cache.has(key)) cache.set(key, build());
 	return cache.get(key);
@@ -36,6 +37,26 @@ function texture(bytes, width, height, { repeat = false, srgb = true } = {}) {
 const rgba = (bytes, i, r, g, b, a = 255) => {
 	bytes[i] = r; bytes[i + 1] = g; bytes[i + 2] = b; bytes[i + 3] = a;
 };
+
+export async function prepareHarborArt(sources) {
+	const loader = new T.TextureLoader();
+	const ready = await Promise.allSettled(Object.entries(sources).map(async ([name, url]) => {
+		const map = await loader.loadAsync(url);
+		map.colorSpace = T.SRGBColorSpace;
+		if (name.startsWith('sky-')) {
+			harborArt.set(name, { map });
+			return;
+		}
+		map.wrapS = map.wrapT = T.RepeatWrapping;
+		map.anisotropy = 4;
+		const bumpMap = map.clone();
+		bumpMap.colorSpace = T.NoColorSpace;
+		harborArt.set(name, { map, bumpMap });
+	}));
+	return ready.every(result => result.status === 'fulfilled');
+}
+
+export const harborSkyMap = mode => harborArt.get(`sky-${mode}`)?.map;
 
 export function harborTile(role) {
 	return cached(role, () => {
@@ -87,10 +108,11 @@ export function harborTile(role) {
 }
 
 export function harborCladding(role, { side, tint }) {
+	const painted = harborArt.get(role);
 	return new T.MeshStandardMaterial({
-		...harborTile(role), side, color: tint ?? '#ffffff', vertexColors: true,
-		roughness: role === 'cobblestone' ? 1 : role === 'rusted_metal' ? .48 : .83,
-		bumpScale: role === 'cobblestone' ? .085 : .037,
+		...(painted ?? harborTile(role)), side, color: tint ?? '#ffffff', vertexColors: true,
+		roughness: role === 'cobblestone' ? painted ? .64 : 1 : role === 'rusted_metal' ? .48 : .83,
+		bumpScale: painted ? .047 : role === 'cobblestone' ? .085 : .037,
 		metalness: role === 'rusted_metal' ? .23 : 0,
 	});
 }
