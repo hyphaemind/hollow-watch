@@ -12,6 +12,46 @@ export function roomWake(landed, at, reduced) {
 	return reduced ? 1 : smooth(saturate((at - landed) / 275));
 }
 
+// Presentation-only timing: consume the current beat and its recorded start,
+// so a skipped render frame doesn't restart the animation on the next beat.
+export function investigatorMotion(state, at, reduced) {
+	if (reduced) return { breath: 0, sway: 0, aim: 0, kick: 0 };
+	const time = at / 1000;
+	const age = at - state.since;
+	let aim = 0, shotAge = Infinity;
+	if (age >= 0) {
+		if (state.phase === 'boss-impact' && state.boss?.damage > 0) {
+			shotAge = 90 + age;
+			aim = 1 - smooth(saturate(age / 165));
+		} else if (Number.isInteger(state.target)) {
+			switch (state.phase) {
+				case 'aim': aim = 1 - (1 - saturate(age / (state.beatMs || 100))) ** 2; break;
+				case 'fire': aim = 1; shotAge = age; break;
+				case 'impact': aim = 1; shotAge = 20 + age; break;
+				case 'hit': {
+					const hit = state.hitTimes?.get(state.target);
+					if (state.hits?.has(state.target) && Number.isFinite(hit) && at >= hit) {
+						aim = 1;
+						// Base uses the late tail for both shot patterns so impact
+						// cannot restart the kick. Night Watch has no separate impact beat.
+						const lead = state.feature?.kind === 'nightWatch' ? 35 : 55;
+						shotAge = lead + at - hit;
+					}
+					break;
+				}
+			}
+		}
+	}
+	const kick = (1 - smooth(saturate(shotAge / 130))) * (.78 + .22 * saturate(shotAge / 12));
+	return { breath: Math.sin(time * 1.65), sway: Math.sin(time * 1.08 + .8), aim, kick };
+}
+
+export function reflectionShimmer(at, index, reduced) {
+	if (reduced) return 0;
+	const time = at / 1000;
+	return .66 * Math.sin(time * 2.25 + index * 2.1) + .34 * Math.sin(time * 4.6 + index * 3.7);
+}
+
 const FLASH_GAP = 350;
 const FLASH_TIME = 74;
 export function muzzleCue(state, at, reduced) {

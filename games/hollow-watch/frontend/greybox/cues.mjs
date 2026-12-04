@@ -1,62 +1,161 @@
-// Procedural timing cues for the greybox. No media downloads or production audio assets.
-export function makeCues() {
-	let ctx, output;
-	let enabled = false;
-	const level = .38;
-	const roundTones = {
-		advance: [[110, 82, .13, .12], [94, 72, .095, .08, .28], [110, 80, .11, .10, .56]],
-		anticipate: [[74, 148, .81, .085], [110, 164, .62, .035, .19]],
-		hit: [[174, 84, .07, .12]],
-		neutral: [[130, 100, .14, .085]],
-		award: [[220, 220, .15, .092], [277.18, 277.18, .14, .08, .10], [329.63, 329.63, .18, .075, .20]],
-		'night-retrigger': [[392, 391, .26, .05], [587.33, 586, .32, .034, .13]],
-		settled: [[99, 74, .09, .055]],
-	};
-	function volume() {
-		if (ctx) output.gain.setTargetAtTime(enabled && !document.hidden ? level : 0, ctx.currentTime, .012);
+import { duckLevel, duckRelease, proceduralFallback, rain, resolveCue } from './audio-sheet.mjs';
+
+// Optional takes: removing a file switches that voice to its procedural fallback.
+const inlineTakes = import.meta.glob('./audio/*.mp3', { eager: true, query: '?inline', import: 'default' });
+const masterLevel = .84;
+
+function rainFallback(ctx) {
+	const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+	const data = buffer.getChannelData(0);
+	let drift = 0;
+	for (let i = 0; i < data.length; i++) {
+		drift += .19 * (Math.random() * 2 - 1 - drift);
+		data[i] = .075 * drift * Math.min(1, i / 64, (data.length - 1 - i) / 64);
 	}
-	document.addEventListener('visibilitychange', volume);
+	return buffer;
+}
+
+export function makeCues() {
+	let ctx, master, mix, rainVoice, pending, decoded, enabled = false, flutter = 0, duckUntil = 0;
+	const buffers = new Map();
+	const voices = new Map();
+	const audible = () => enabled && ctx.state === 'running' && !document.hidden;
+
+	function setup() {
+		ctx = new AudioContext({ latencyHint: 'interactive' });
+		master = ctx.createGain();
+		master.gain.value = 0;
+		master.connect(ctx.destination);
+		const limiter = ctx.createDynamicsCompressor();
+		limiter.threshold.value = -8;
+		limiter.knee.value = 0;
+		limiter.ratio.value = 20;
+		limiter.attack.value = .003;
+		limiter.release.value = .10;
+		limiter.connect(master);
+		mix = Object.fromEntries(Object.entries({ ambience: 1, music: .95, sfx: .89, ui: .72 }).map(([name, level]) => {
+			const bus = ctx.createGain();
+			bus.gain.value = level;
+			bus.connect(limiter);
+			return [name, bus];
+		}));
+	}
+
+	async function load() {
+		await Promise.all(Object.entries(inlineTakes).map(async ([path, url]) => {
+			try {
+				const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), c => c.charCodeAt(0));
+				buffers.set(path.slice('./audio/'.length, -4), await ctx.decodeAudioData(bytes.buffer));
+			} catch { /* The mixer substitutes procedural voices for absent or undecodable takes. */ }
+		}));
+		if (!buffers.has(rain.id)) buffers.set(rain.id, rainFallback(ctx));
+	}
+
+	function playLayer(layer, at, group) {
+		const buffer = buffers.get(layer.id);
+		if (layer.id && !buffer) layer = proceduralFallback(layer);
+		if (!layer) return false;
+		const start = at + layer.offset;
+		const envelope = ctx.createGain();
+		let voice;
+		if (buffer) {
+			voice = ctx.createBufferSource();
+			voice.buffer = buffer;
+			voice.playbackRate.value = layer.rate;
+			envelope.gain.value = layer.gain;
+		} else {
+			voice = ctx.createOscillator();
+			voice.type = layer.wave;
+			voice.frequency.setValueAtTime(layer.from, start);
+			voice.frequency.exponentialRampToValueAtTime(layer.to, start + layer.duration);
+			envelope.gain.setValueAtTime(.0001, start);
+			envelope.gain.linearRampToValueAtTime(layer.gain, start + layer.attack);
+			envelope.gain.exponentialRampToValueAtTime(.0001, start + layer.duration);
+		}
+		voice.connect(envelope).connect(mix[layer.bus]);
+		voices.set(voice, { group, start });
+		voice.onended = () => { voices.delete(voice); voice.disconnect(); envelope.disconnect(); };
+		voice.start(start);
+		if (!buffer) voice.stop(start + layer.duration);
+		return true;
+	}
+
+	function cancelVoices(group) {
+		for (const [voice, { start, group: tag }] of voices) {
+			if (group && (tag !== group || start <= ctx.currentTime)) continue;
+			voice.stop(ctx.currentTime + (group ? 0 : .03));
+			voices.delete(voice);
+		}
+	}
+
+	function sync() {
+		if (!ctx) return;
+		const at = ctx.currentTime;
+		const on = audible();
+		master.gain.cancelScheduledValues(at);
+		master.gain.setTargetAtTime(on ? masterLevel : 0, at, .009);
+		if (on && !rainVoice && buffers.has(rain.id)) {
+			const voice = ctx.createBufferSource();
+			const level = ctx.createGain();
+			voice.buffer = buffers.get(rain.id);
+			voice.loop = true;
+			level.gain.value = rain.gain;
+			voice.connect(level).connect(mix.ambience);
+			voice.onended = () => { voice.disconnect(); level.disconnect(); };
+			voice.start(at);
+			rainVoice = voice;
+		} else if (!on) {
+			rainVoice?.stop(at + .045);
+			rainVoice = null;
+			cancelVoices();
+			duckUntil = 0;
+			mix.ambience.gain.cancelScheduledValues(at);
+			mix.ambience.gain.setValueAtTime(1, at + .045);
+		}
+	}
+
+	function duck(at, hold) {
+		const gain = mix.ambience.gain;
+		duckUntil = Math.max(duckUntil, at + hold);
+		if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(at);
+		else {
+			gain.cancelScheduledValues(at);
+			gain.setValueAtTime(gain.value, at);
+		}
+		gain.linearRampToValueAtTime(duckLevel, at + .025);
+		gain.setValueAtTime(duckLevel, duckUntil);
+		gain.linearRampToValueAtTime(1, duckUntil + duckRelease);
+	}
+
+	document.addEventListener('visibilitychange', sync);
 	return {
 		get enabled() { return enabled; },
-		async enable() {
-			try {
-				if (!ctx) {
-					ctx = new AudioContext();
-					output = ctx.createGain();
-					output.gain.value = 0;
-					output.connect(ctx.destination);
-				}
-				if (ctx.state !== 'running') await ctx.resume();
-				enabled = ctx.state === 'running';
-				volume();
-			} catch {
-				enabled = false;
-			}
-			return enabled;
+		enable() {
+			if (pending) return pending;
+			pending = (async () => {
+				try {
+					if (!ctx) setup();
+					if (ctx.state !== 'running') await ctx.resume();
+					await (decoded ??= load());
+					enabled = ctx.state === 'running';
+					sync();
+				} catch { enabled = false; }
+				return enabled;
+			})().finally(() => { pending = null; });
+			return pending;
 		},
-		mute() { enabled = false; volume(); },
-		play(name, column = 0) {
-			if (!enabled || ctx.state !== 'running' || document.hidden) return false;
-			const pitch = 2 ** (column / 12);
-			const notes = name === 'land' ? [[172 * pitch, 100 * pitch, .095, .13],
-				[435 * pitch, 285 * pitch, .055, .075, .025]] : roundTones[name];
-			if (!notes) return false;
-			for (const [from, to, duration, gain, delay = 0] of notes) {
-				const start = ctx.currentTime + .006 + delay;
-				const oscillator = ctx.createOscillator();
-				const envelope = ctx.createGain();
-				oscillator.type = name === 'anticipate' || name === 'award' || name === 'night-retrigger' ? 'sine' : 'triangle';
-				oscillator.frequency.setValueAtTime(from, start);
-				oscillator.frequency.exponentialRampToValueAtTime(to, start + duration);
-				envelope.gain.setValueAtTime(.0001, start);
-				envelope.gain.linearRampToValueAtTime(gain, start + (name === 'anticipate' ? .18 : .012));
-				envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
-				oscillator.connect(envelope).connect(output);
-				oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
-				oscillator.start(start);
-				oscillator.stop(start + duration + .01);
-			}
-			return true;
+		mute() { enabled = false; sync(); },
+		play(event) {
+			if (event.phase === 'advance') flutter = Math.random() * 2 - 1;
+			if (!audible()) return false;
+			if (event.phase === 'award') cancelVoices('count');
+			const { layers, duck: hold } = resolveCue(event, flutter);
+			const at = ctx.currentTime;
+			if (hold) duck(at, hold);
+			const group = event.phase === 'tier' && event.amount > 100 ? 'count' : null;
+			let played = false;
+			for (const layer of layers) played = playLayer(layer, at, group) || played;
+			return played;
 		},
 	};
 }

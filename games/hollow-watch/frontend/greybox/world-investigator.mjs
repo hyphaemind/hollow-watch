@@ -1,10 +1,12 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { investigatorMaterial } from './world-wool.mjs';
 
 const INVESTIGATOR_DEPTH = 3;
-const ambient = new T.Color('#859da5');
-const baseEdge = new T.Color('#a4b7a9');
-const bossEdge = new T.Color('#e4a871');
+const ambient = new T.Color('#425563');
+const baseEdge = new T.Color('#c48e54');
+const bossEdge = new T.Color('#d49965');
+const wool = [1, .8, .023], leather = [0, .66, .029], metal = [0, .24, .23];
 
 // Camera-local normals: +X faces the rooms, +Z faces the viewer. The broad fill
 // keeps the back of the coat whole while only grazing surfaces catch the warm key.
@@ -25,36 +27,46 @@ export function investigator(f) {
 	const point = (x, y, z = 0) => new T.Vector3(w * x, -h * y, z);
 	const rig = new T.Group(), body = new T.Group(), arm = new T.Group();
 	rig.name = 'Investigator';
+	body.name = 'Investigator body';
+	arm.name = 'Investigator shoulder';
 	body.position.copy(origin);
 	body.quaternion.copy(f.camera.quaternion);
 	rig.add(body);
 
 	let parts = [], huntColors = [];
 	const meshes = [];
-	const add = (shape, ink, rim = null) => {
+	const add = (shape, ink, edgeInk, finish = wool) => {
 		const geometry = shape.index ? shape.toNonIndexed() : shape;
-		const c = new T.Color(ink), edge = new T.Color(rim ?? ink), color = [];
-		const normals = geometry.attributes.normal;
+		const c = new T.Color(ink), edge = new T.Color(edgeInk ?? ink), color = [];
+		const { position, normal } = geometry.attributes;
+		const uv = [], surface = [];
 		const base = new T.Color(), hunt = new T.Color();
-		for (let i = 0; i < normals.count; i++) {
-			const { fill, key, rim } = investigatorLight(normals.getX(i), normals.getY(i), normals.getZ(i));
-			base.copy(c).multiplyScalar(fill).lerp(ambient, .032).lerp(edge, .30 * key).lerp(baseEdge, .15 * rim);
-			hunt.copy(c).multiplyScalar(fill).lerp(ambient, .048).lerp(edge, .42 * key).lerp(bossEdge, .32 * rim);
+		for (let i = 0; i < normal.count; i++) {
+			const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i);
+			const { fill, key, rim } = investigatorLight(nx, ny, nz);
+			const shade = fill * (.80 + .27 * Math.max(0, -.46 * nx + .32 * ny + .82 * nz));
+			base.copy(c).multiplyScalar(shade).lerp(ambient, .022).lerp(edge, .34 * key).lerp(baseEdge, .18 * rim);
+			hunt.copy(c).multiplyScalar(shade * .92).lerp(ambient, .027).lerp(edge, .43 * key).lerp(bossEdge, .25 * rim);
 			color.push(base.r, base.g, base.b);
 			huntColors.push(hunt.r, hunt.g, hunt.b);
+			// Object-space wrap; a touch of depth keeps side-on fabric from smearing.
+			uv.push((position.getX(i) + .38 * position.getZ(i)) * 2.6, position.getY(i) * 2.6);
+			surface.push(...finish);
 		}
-		geometry.deleteAttribute('uv');
+		geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+		geometry.setAttribute('finish', new T.Float32BufferAttribute(surface, 3));
 		geometry.setAttribute('color', new T.Float32BufferAttribute(color, 3));
 		parts.push(geometry);
 	};
-	const ellipsoid = (x, y, z, sx, sy, depth, ink, rim = null, tilt = 0) => {
-		add(new T.SphereGeometry(.5, 12, 8).scale(sx * w, sy * h, depth).rotateZ(tilt).translate(...point(x, y, z)), ink, rim);
+	const ellipsoid = (x, y, z, sx, sy, depth, ink, rim, tilt = 0, finish = wool) => {
+		add(new T.SphereGeometry(.5, 10, 6).scale(sx * w, sy * h, depth).rotateZ(tilt).translate(...point(x, y, z)), ink, rim, finish);
 	};
-	const loft = (rings, ink, rim, count = 14) => {
+	const loft = (rings, ink, rim, finish = wool, count = 16) => {
 		const positions = [], indices = [];
-		for (const [x, y, z, rx, rz, bend = 0] of rings) for (let i = 0; i < count; i++) {
+		for (const [x, y, z, rx, rz, bend = 0, fold = 0] of rings) for (let i = 0; i < count; i++) {
 			const angle = 2 * Math.PI * i / count;
-			positions.push(...point(x + rx * Math.cos(angle), y + bend * Math.cos(angle) ** 2, z + rz * Math.sin(angle)));
+			const pleat = 1 + fold * Math.sin(5 * angle + .7 + y * 3);
+			positions.push(...point(x + rx * Math.cos(angle) * pleat, y + bend * Math.cos(angle) ** 2, z + rz * Math.sin(angle) * pleat));
 		}
 		for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < count; i++) {
 			const a = j * count + i, b = j * count + (i + 1) % count;
@@ -64,22 +76,23 @@ export function investigator(f) {
 		geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
 		geo.setIndex(indices);
 		geo.computeVertexNormals();
-		add(geo, ink, rim);
+		add(geo, ink, rim, finish);
 	};
-	const face = (polygon, ink) => {
+	const face = (polygon, ink, rim, finish) => {
 		const geo = new T.BufferGeometry();
 		geo.setAttribute('position', new T.Float32BufferAttribute(polygon.flatMap(p => point(...p).toArray()), 3));
 		geo.setIndex(T.ShapeUtils.triangulateShape(polygon.map(([x, y]) => new T.Vector2(x, -y)), []).flat());
 		geo.computeVertexNormals();
-		add(geo, ink);
+		add(geo, ink, rim, finish);
 	};
-	const bar = (from, to, wide, narrow, ink, rim) => {
+	const bar = (from, to, wide, narrow, ink, rim, finish, sides = 8, flatten = 1) => {
 		const a = point(...from), b = point(...to), d = b.clone().sub(a);
 		const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize());
-		add(new T.CylinderGeometry(narrow, wide, d.length(), 8).applyQuaternion(q).translate(...a.lerp(b, .5)), ink, rim);
+		add(new T.CylinderGeometry(narrow, wide, d.length(), sides).scale(1, 1, flatten).applyQuaternion(q)
+			.translate(...a.lerp(b, .5)), ink, rim, finish);
 	};
-	const bronze = '#9a7350', canvas = '#263a43', slate = '#3b4b4a';
-	const material = new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false, side: T.DoubleSide });
+	const bronze = '#926642', canvas = '#26343d', slate = '#303839';
+	const material = investigatorMaterial();
 	const finish = name => {
 		const object = new T.Mesh(mergeGeometries(parts), material);
 		object.name = name;
@@ -89,36 +102,55 @@ export function investigator(f) {
 		huntColors = [];
 		return object;
 	};
-	// Tailored long coat: structured shoulders, narrowed belt, heavy skirt and a rear vent.
-	loft([[.36,.36,0,.11,.067], [.35,.43,-.01,.23,.125], [.34,.49,-.015,.255,.155],
-		[.34,.61,-.02,.20,.137], [.34,.72,-.02,.183,.119], [.317,.86,-.018,.218,.138], [.294,1.01,-.023,.27,.139]], '#24343a', '#6c5942');
-	ellipsoid(.152,.62,.007,.165,.40,.17, '#1a2a33', '#546361', -.08);
-	loft([[.35,.386,.006,.133,.085], [.35,.434,.008,.18,.116], [.35,.465,.014,.205,.122]], slate, bronze);
-	loft([[.34,.710,-.010,.188,.119], [.34,.74,-.01,.191,.122]], '#17262b', '#655740');
-	face([[.20,.493,.124],[.36,.57,.144],[.52,.48,.096],[.46,.535,.117],[.352,.596,.147],[.282,.559,.14]], '#344347');
-	face([[.329,.745,.121],[.347,.745,.122],[.331,1.0,.12],[.305,1.024,.12]], '#15272e');
-	face([[.309,.722,.123],[.373,.722,.123],[.379,.735,.124],[.309,.735,.127]], '#534a3b');
-	// Fedora crown, contrasting grosgrain band and dipped brim over a turned head.
-	ellipsoid(.35,.285,.012,.233,.245,.187, '#344143', '#ae8059', -.13);
-	loft([[.325,.060,-.013,.033,.030], [.33,.076,-.013,.105,.074], [.337,.111,-.010,.129,.09],
-		[.345,.205,-.007,.148,.108]], '#263338', '#846244');
-	loft([[.343,.173,-.007,.142,.106], [.345,.205,-.007,.15,.111]], '#3c3229', '#b48b5f');
-	loft([[.345,.195,-.006,.145,.103], [.346,.209,-.002,.224,.139,.013],
-		[.346,.226,-.002,.219,.135,.014], [.345,.219,-.006,.142,.103]], '#303b3c', '#b38f5a');
+	// Tailored wool: a raised storm flap, popped collar/lapels, folded skirt and vent.
+	loft([[.36,.34,0,.10,.063], [.35,.417,-.01,.202,.127], [.33,.488,-.009,.263,.158,0,.039],
+		[.327,.591,-.018,.227,.147,0,.105], [.329,.712,-.02,.175,.116,0,.045],
+		[.314,.815,-.018,.205,.147,0,.21], [.287,1.018,-.019,.258,.148,.024,.27]], '#202a34', '#735845');
+	ellipsoid(.146,.625,.008,.155,.386,.183, '#202b36', '#594c3c', -.10);
+	loft([[.352,.353,-.002,.119,.080,.022], [.353,.419,.006,.162,.116,-.007],
+		[.343,.472,.012,.182,.128]], slate, bronze);
+	face([[.159,.461,.105],[.355,.446,.147],[.543,.454,.101],[.497,.51,.122],
+		[.371,.548,.158],[.208,.519,.123]], '#394148', '#705941');
+	face([[.200,.508,.130],[.370,.541,.163],[.479,.510,.130],[.470,.520,.126],
+		[.371,.553,.162],[.224,.527,.141]], '#242a31', '#644e3c');
+	face([[.228,.384,.080],[.347,.424,.141],[.43,.390,.112],[.513,.424,.104],
+		[.376,.498,.164],[.309,.482,.156]], '#313a40', '#865b3a');
+	face([[.447,.387,.086],[.515,.418,.105],[.54,.494,.099],[.475,.467,.131],
+		[.457,.505,.142],[.413,.458,.151]], '#393836', '#99704b');
+	loft([[.329,.696,-.02,.183,.125], [.329,.737,-.02,.184,.128]], '#211f23', '#7b5d40', leather);
+	face([[.283,.71,.115],[.36,.707,.126],[.38,.722,.126],[.301,.731,.116]], '#4d4034', bronze, leather);
+	face([[.34,.706,.128],[.385,.704,.126],[.39,.728,.123],[.349,.732,.129]], '#625244', bronze, metal);
+	face([[.350,.711,.131],[.378,.71,.130],[.38,.722,.128],[.355,.725,.132]], '#252321', bronze, leather);
+	face([[.304,.750,.114],[.322,.750,.122],[.307,.841,.162],[.278,.976,.165],[.252,1.015,.146],
+		[.269,.922,.164],[.288,.836,.164]], '#141e28', '#43372e');
+	// Pinched crown, contrasting grosgrain band and dipped brim over a turned head.
+	ellipsoid(.35,.274,.004,.212,.233,.189, '#272728', '#6c5142', -.16, leather);
+	ellipsoid(.425,.288,.053,.037,.067,.045, '#3d302c', '#75533c', -.12, leather);
+	loft([[.331,.066,-.014,0,0], [.331,.070,-.014,.087,.065,-.021], [.342,.104,-.01,.117,.092,-.012,.06],
+		[.347,.186,-.007,.142,.109]], '#242931', '#846244');
+	loft([[.346,.162,-.007,.138,.104], [.347,.205,-.007,.151,.113]], '#3d3028', '#a8794e', leather);
+	loft([[.347,.184,-.007,.148,.112], [.347,.197,-.007,.150,.114]], '#292524', '#8a6647', leather);
+	loft([[.347,.193,-.007,.145,.111], [.349,.198,-.003,.232,.153,.020],
+		[.349,.215,-.003,.225,.151,.021], [.346,.221,-.006,.141,.107]], '#282c32', '#a57a54');
+	face([[.413,.172,.100],[.450,.178,.085],[.447,.195,.087],[.411,.193,.103]], '#4d3b2d', '#a8794e', leather);
 	body.add(finish('Coat and fedora'));
 
-	// Thin profile on a shoulder pivot: the revolver is only a silhouette prop.
+	// A beveled silhouette prop, black leather glove, and heavy turned-up cuff.
 	const [mx, my] = f.spec.hero.muzzle_idle;
 	const x = (mx - left) / (right - left), y = (my - top) / (bottom - top);
 	const pivot = point(.505, .462, -.037);
-	bar([.49,.47,-.049], [.64,.457,-.058], h * .084, h * .069, canvas, bronze);
-	bar([.64,.457,-.058], [x - .145,y + .075,-.04], h * .071, h * .042, canvas, bronze);
-	ellipsoid(x - .133,y + .063,-.041,.120,.089,.082,'#302b25','#886a46', .19);
-	const barrel = [[x-.193,y-.027,-.04],[x-.075,y-.03,-.04],[x-.073,y-.016,-.04],[x,y-.018,-.04],
-		[x,y+.011,-.04],[x-.094,y+.023,-.04],[x-.106,y+.05,-.04],[x-.15,y+.065,-.04],
-		[x-.185,y+.05,-.04],[x-.165,y+.018,-.04]];
-	face(barrel, '#535c59');
-	face([[x-.190,y-.031,-.037],[x,y-.021,-.037],[x,y-.013,-.037],[x-.188,y-.022,-.037]], '#ad9061');
+	ellipsoid(.524,.472,-.025,.168,.171,.166, canvas, bronze, .42);
+	bar([.49,.47,-.044], [.641,.473,-.057], h * .083, h * .061, canvas, bronze);
+	bar([.641,.473,-.057], [x-.154,y+.075,-.039], h * .066, h * .043, canvas, bronze);
+	bar([x-.198,y+.090,-.044], [x-.145,y+.071,-.038], h * .050, h * .047, '#343e46', bronze);
+	bar([x-.166,y+.110,-.031], [x-.127,y+.035,-.035], h * .033, h * .035, '#43302b', bronze, leather);
+	ellipsoid(x-.125,y+.065,-.008,.119,.090,.082, '#24262a', '#705842', .29, leather);
+	bar([x-.11,y+.05,.027], [x-.073,y+.045,.021], h * .012, h * .012, '#382e2a', bronze, leather);
+	bar([x-.189,y+.008,-.040], [x-.067,y+.008,-.040], h * .039, h * .034, '#46484d', '#9e7954', metal, 8, .8);
+	bar([x-.083,y-.004,-.039], [x,y,-.039], h * .025, h * .023, '#47494a', '#ab835e', metal, 8, .72);
+	face([[x-.173,y-.020,-.008],[x-.056,y-.019,-.011],[x-.014,y-.015,-.015],
+		[x-.065,y-.007,-.010],[x-.174,y-.008,-.004]], '#66666a', '#94785e', metal);
+	face([[x-.028,y-.021,-.029],[x-.012,y-.030,-.029],[x-.006,y-.019,-.027]], '#656264', bronze, metal);
 	const sleeve = finish('Raised sleeve and sidearm');
 	sleeve.position.copy(pivot).negate();
 	arm.position.copy(pivot);
@@ -128,7 +160,17 @@ export function investigator(f) {
 	muzzle.position.copy(point(x, y, -.039)).sub(pivot);
 	arm.add(muzzle);
 	let boss = false;
-	return { hero: rig, arm, muzzle, lightForHunt(active) {
+	return { hero: rig, muzzle, animate({ breath, sway, aim, kick }, angle) {
+		const slack = 1 - .62 * aim;
+		body.position.copy(origin);
+		body.position.y += breath * h * .006 * slack;
+		body.scale.y = 1 + breath * .006 * slack;
+		body.quaternion.copy(f.camera.quaternion);
+		body.rotateZ(sway * .009 * slack);
+		arm.position.copy(pivot);
+		arm.position.x -= w * .025 * kick;
+		arm.rotation.z = angle * aim + .10 * kick;
+	}, lightForHunt(active) {
 		if (active === boss) return;
 		boss = active;
 		for (const { attribute, base, hunt } of meshes) {

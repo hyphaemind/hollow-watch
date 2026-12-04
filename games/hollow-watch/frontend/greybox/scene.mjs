@@ -7,7 +7,7 @@ import { TILE, mapSurface, surface } from './materials.mjs';
 import { apertureMap, atmosphereMap, harborCladding } from './world-textures.mjs';
 import { harborAtmosphere } from './world-atmosphere.mjs';
 import { investigator } from './world-investigator.mjs';
-import { muzzleCue, roomWake } from './world-motion.mjs';
+import { investigatorMotion, muzzleCue, roomWake } from './world-motion.mjs';
 import { apertureUV, roomBacks } from './world-rooms.mjs';
 import { facadeDetail } from './facade-detail.mjs';
 import { streetDressing } from './street-dressing.mjs';
@@ -329,7 +329,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		scene.add(light);
 		return light;
 	});
-	const { hero, arm, muzzle, lightForHunt } = investigator(f);
+	const { hero, animate, muzzle, lightForHunt } = investigator(f);
 	const dome = new T.SphereGeometry(.5, 12, 8);
 	// Moonlight is the key: high, behind and to the right, the only shadow caster.
 	// Fill stays low so the rooms, not the sky, carry the warmth. The textured albedos
@@ -512,7 +512,6 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		if (!reduced) f.camera.position.y += Math.sin(advance * 28) * .023 * advance;
 		f.camera.updateMatrixWorld(true);
 		hero.position.copy(f.camera.position).sub(stop);
-		arm.rotation.z = 0;
 		for (const [i, cell] of cellMeshes.entries()) {
 			const { a, actor, rim, root, panel, lamp, unit, base } = cell;
 			const start = state.landed[a.column];
@@ -627,11 +626,13 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		bossKey.intensity = BOSS_KEY.intensity * key;
 		grade.active = graded;
 		grade.key = Number(key.toFixed(3));
-		if (!reduced && target && ['aim', 'fire', 'impact', 'hit'].includes(state.phase)) {
+		const motion = investigatorMotion(state, at, reduced);
+		let angle = 0;
+		if (motion.aim && (boss || target)) {
 			const [x, y] = project(f.camera, boss ? core.position : target.base);
-			const aimed = state.phase === 'aim' ? 1 - (1 - progress(state.beatMs || 100)) ** 2 : 1;
-			arm.rotation.z = Math.max(-.18, Math.min(.23, (f.spec.hero.muzzle_idle[1] - y) / Math.max(.1, x) * .39)) * aimed;
+			angle = Math.max(.035, Math.min(.22, .055 + (f.spec.hero.muzzle_idle[1] - y) / Math.max(.1, x) * .32));
 		}
+		animate(motion, angle);
 		const flash = muzzleCue(state, at, reduced);
 		muzzleGlow.visible = flash > 0;
 		if (muzzleGlow.visible) {

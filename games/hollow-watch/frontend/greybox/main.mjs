@@ -222,8 +222,8 @@ async function receive(path, data) {
 }
 function trace(detail) { diag.trace.push({ ...detail, ms: Math.round(clock() - diag.start) }); }
 
-function playCue(name, column) {
-	if (cues.play(name, column) && !publicPreview) trace({ audio: name });
+function playCue(event) {
+	if (cues.play(event) && !publicPreview) trace({ audio: event.phase });
 }
 
 function drawSoundButton() {
@@ -372,6 +372,7 @@ function skipResult() {
 }
 async function presentTier(step) {
 	if (step.amount <= 100) {
+		playCue(step);
 		showWin(step.amount);
 		await sleep(step.ms);
 		return;
@@ -386,8 +387,11 @@ async function presentTier(step) {
 		$('banner-action').textContent = final ? 'Close result' : 'Skip count';
 	});
 	showResultCount(Math.max(presentedWin, countFrame(step.amount, 0, media.matches)));
-	await hold(media.matches ? Math.min(step.ms, 900) : step.ms, false);
+	const count = hold(media.matches ? Math.min(step.ms, 900) : step.ms, false);
+	playCue({ ...step, countMs: media.matches ? 0 : step.ms });
+	await count;
 	showResultCount(step.amount);
+	playCue({ ...step, phase: 'award' });
 	status.textContent = step.name;
 	await hold(2500, true);
 	tier = null;
@@ -458,10 +462,8 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 					state.grid = book[0].grid; state.landed = [0, 0, 0, 0, 0]; state.hits.clear(); updateGrid();
 				}
 				won = step.amount; setPhase('tier', won <= 100 ? 'Result ready' : 'Counting result');
-				if (!snap) {
-					playCue(won <= 100 ? 'neutral' : 'award');
-					await presentTier(step);
-				} else showWin(won);
+				if (!snap) await presentTier(step);
+				else showWin(won);
 				continue;
 			case 'settled':
 				state.winners = new Set(step.winners); hideBanner(); showWin(won);
@@ -469,7 +471,7 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 				setPhase('settled', `Settled · ${multiplier(won)}`);
 				state.closeAt = snap ? -Infinity : state.since; break;
 		}
-		if (!snap) playCue(step.phase, step.column);
+		if (!snap) playCue(step.phase === 'night-win' ? { ...step, countMs: nightTally?.ms } : step);
 		if (step.ms && !snap && !(media.matches && (step.phase === 'impact' || step.phase === 'settled'))) await sleep(step.ms);
 	}
 	if (active) { showBalance((await receive('/wallet/end-round', {})).balance); trace({ wallet: 'end-round' }); }
