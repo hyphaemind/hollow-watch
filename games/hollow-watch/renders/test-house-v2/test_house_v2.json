@@ -1,0 +1,92 @@
+{
+ "recipes": {
+  "hero": {
+   "ground": [
+    1
+   ],
+   "first": [
+    0,
+    1
+   ],
+   "trim": [
+    3,
+    0,
+    0
+   ],
+   "roof": [
+    0,
+    2
+   ]
+  },
+  "left": {
+   "ground": [
+    2
+   ],
+   "first": [
+    1,
+    0
+   ],
+   "trim": [
+    3,
+    0,
+    0
+   ],
+   "roof": [
+    1,
+    1
+   ]
+  },
+  "right": {
+   "ground": [
+    0
+   ],
+   "first": [
+    0,
+    4,
+    4,
+    1
+   ],
+   "trim": [
+    3,
+    3
+   ],
+   "roof": [
+    1,
+    1,
+    2
+   ]
+  }
+ },
+ "hero_width_m": 4.0,
+ "terrace_width_m": 13.32,
+ "cornice_projection_m": 0.25,
+ "roof_base_m": 8.02,
+ "audit": {
+  "flat_black": [],
+  "scaled_kit_pieces": [],
+  "meshes_without_material": []
+ },
+ "scene": {
+  "triangles": 468301,
+  "meshes": 158,
+  "lights": 2
+ },
+ "renders": {
+  "house": {
+   "path": "C:\\Users\\Garza\\stake-slot-studio\\games\\hollow-watch\\renders\\test-house-v2\\test_house_v2_house.png",
+   "bytes": 3518592,
+   "resolution": [
+    1600,
+    1800
+   ]
+  },
+  "roof_join": {
+   "path": "C:\\Users\\Garza\\stake-slot-studio\\games\\hollow-watch\\renders\\test-house-v2\\test_house_v2_roof_join.png",
+   "bytes": 2285685,
+   "resolution": [
+    1700,
+    1300
+   ]
+  }
+ }
+}

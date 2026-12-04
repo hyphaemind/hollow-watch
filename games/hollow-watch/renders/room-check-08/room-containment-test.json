@@ -1,0 +1,106 @@
+{
+  "nominal": {
+    "method": "Evaluated triangle BVH pairs; conservative point-light extent; street-side check from measured frame; upward containment samples for open mansard meshes. Not a watertight solid proof.",
+    "count": 10,
+    "passed": 10,
+    "openings": {
+      "hero_r2_0_opening": {
+        "pass": true,
+        "parent": "hero_ground_1",
+        "tested_parts": 10,
+        "window_normal_samples": 45,
+        "overhead_samples": 0,
+        "issues": []
+      },
+      "hero_r1_0_opening": {
+        "pass": true,
+        "parent": "hero_first_0",
+        "tested_parts": 9,
+        "window_normal_samples": 31,
+        "overhead_samples": 0,
+        "issues": []
+      },
+      "hero_r1_1_opening": {
+        "pass": true,
+        "parent": "hero_first_1",
+        "tested_parts": 9,
+        "window_normal_samples": 27,
+        "overhead_samples": 0,
+        "issues": []
+      },
+      "hero_r0_0_opening": {
+        "pass": true,
+        "parent": "hero_roof_0",
+        "tested_parts": 9,
+        "window_normal_samples": 16,
+        "overhead_samples": 81,
+        "issues": []
+      },
+      "left_r2_0_opening": {
+        "pass": true,
+        "parent": "left_ground_2",
+        "tested_parts": 9,
+        "window_normal_samples": 18,
+        "overhead_samples": 0,
+        "issues": []
+      },
+      "left_r1_0_opening": {
+        "pass": true,
+        "parent": "left_first_1",
+        "tested_parts": 9,
+        "window_normal_samples": 27,
+        "overhead_samples": 0,
+        "issues": []
+      },
+      "left_r1_1_opening": {
+        "pass": true,
+        "parent": "left_first_0",
+        "tested_parts": 9,
+        "window_normal_samples": 31,
+        "overhead_samples": 0,
+        "issues": []
+      },
+      "right_r2_0_opening": {
+        "pass": true,
+        "parent": "right_ground_0",
+        "tested_parts": 9,
+        "window_normal_samples": 18,
+        "overhead_samples": 0,
+        "issues": []
+      },
+      "right_r1_0_opening": {
+        "pass": true,
+        "parent": "right_first_0",
+        "tested_parts": 9,
+        "window_normal_samples": 31,
+        "overhead_samples": 0,
+        "issues": []
+      },
+      "right_r1_1_opening": {
+        "pass": true,
+        "parent": "right_first_1",
+        "tested_parts": 9,
+        "window_normal_samples": 27,
+        "overhead_samples": 0,
+        "issues": []
+      }
+    }
+  },
+  "injected_outside": {
+    "pass": false,
+    "parent": "hero_roof_0",
+    "tested_parts": 9,
+    "window_normal_samples": 16,
+    "overhead_samples": 73,
+    "issues": [
+      [
+        "hero_r0_0_opening_shade",
+        "street side of measured window frame"
+      ],
+      [
+        "hero_r0_0_opening_shade",
+        "no actual overhead roof at sample"
+      ]
+    ]
+  }
+}
