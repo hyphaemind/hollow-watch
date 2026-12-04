@@ -2,7 +2,9 @@
 
 Harbor-noir FPS slot prototype in three.js that replays recorded rounds with no money involved.
 
-- Live demo (older 9-case build, see "Versions"): https://arrojchino.github.io/hollow-watch/
+- Live demo (head of main, 18 cases): https://arrojchino.github.io/hollow-watch/
+- Previous live build (2026-11-27, 9 cases): https://arrojchino.github.io/hollow-watch/v1/
+- Gameplay video and screenshots: `games/hollow-watch/docs/media/`
 - Status: `LEGAL_REVIEW_PENDING`. Development prototype only: no wallet, no bets, no random outcomes.
 
 ## Quick start
@@ -46,7 +48,7 @@ node games/hollow-watch/tools/demo/rec.mjs "<html>" video 1280 720 no_win,small_
 | Boss Hunt | `boss_tier_1`, `boss_tier_2`, `boss_tier_3`, `boss_failed` |
 | The Descent | `descent_win`, `descent_loss`, `max_win` |
 
-The head of `main` exposes all 18 in the **Case file** selector. The live Pages build (2aea792, 2026-11-27) predates Night Watch and Descent playback and exposes only the 9 Base and Boss Hunt cases.
+The head of `main` and the live demo expose all 18 in the **Case file** selector. The previous Pages build (2aea792, 2026-11-27, now at `/hollow-watch/v1/`) predates Night Watch and Descent playback and exposes only the 9 Base and Boss Hunt cases plus a base rotation.
 
 ## Versions
 
@@ -70,7 +72,7 @@ All paths are under `games/hollow-watch/frontend/greybox/`.
 
 - The playable build uses no external files: textures are generated in code, symbols are inline SVG, and audio is in `frontend/greybox/audio/` (processed ElevenLabs takes, see `audio/CREDITS.md`; not cleared for real-money use).
 - Optional local art review: `npm run dev:demo` with `HOLLOW_WATCH_CC0_DIR` (CC0 PBR material pack with `materials.json`) and/or `HOLLOW_WATCH_HARBOR_DIR` (Blender harbor exports) set serves those folders at `/cc0/` and `/harbor-local/`; `materials.mjs` uses them when present and falls back to procedural materials otherwise. The portable build always uses the fallback.
-- Art masters: Blender generator scripts in `games/hollow-watch/assets/src/`, asset manifest in `assets/manifest.yaml`, concept art in `concept-art/`, review renders in `renders/`. The six Quixel Megascans items used by the Blender scenes are licensed third-party files and are not committed; `assets_src/megascans/README.md` lists them and explains how to restore them.
+- Art masters: Blender generator scripts in `games/hollow-watch/assets/src/`, asset manifest in `assets/manifest.yaml`, Quixel Megascans sources in `assets_src/megascans/` (licensed third-party files, team use only, see its README), concept art in `concept-art/`, review renders in `renders/`.
 
 ## Layout
 
