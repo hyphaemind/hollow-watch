@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hollow Watch G3 development outcome candidate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "cap", "pays", "proposal_denominator", "base", "night", "z2", "quickdraw", "night_watch", "boss_hunt", "descent_columns", "descent"],
+  "properties": {
+    "version": {"type": "string", "minLength": 1},
+    "cap": {"const": 1000000, "description": "Aggregate cap, in hundredths of the base bet."},
+    "pays": {
+      "type": "object", "additionalProperties": false,
+      "required": ["L1", "L2", "L3", "L4", "M1", "M2", "M3", "H1", "H2", "H3"],
+      "patternProperties": {"^([LMH][1-3]|L4)$": {"$ref": "#/$defs/triple"}},
+      "description": "Three-, four- and five-reel awards in integer hundredths of the base bet. Property order breaks ties."
+    },
+    "proposal_denominator": {"type": "integer", "minimum": 1, "maximum": 4294967296},
+    "base": {"$ref": "#/$defs/grid"},
+    "night": {"$ref": "#/$defs/grid"},
+    "z2": {
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "items": {"type": "array", "prefixItems": [{"enum": [2, 3, 5, 10]}, {"$ref": "#/$defs/weight"}], "minItems": 2, "items": false}
+    },
+    "quickdraw": {
+      "type": "object", "additionalProperties": false,
+      "required": ["attempt", "count", "replace"],
+      "properties": {
+        "attempt": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "array", "prefixItems": [{"type": "boolean"}, {"$ref": "#/$defs/weight"}], "minItems": 2, "items": false}},
+        "count": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "prefixItems": [{"enum": [2, 3, 4, 5]}, {"$ref": "#/$defs/weight"}], "minItems": 2, "items": false}},
+        "replace": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "array", "prefixItems": [{"enum": ["W", "Z2"]}, {"$ref": "#/$defs/weight"}], "minItems": 2, "items": false}}
+      }
+    },
+    "night_watch": {
+      "type": "object", "additionalProperties": false,
+      "required": ["entry_spins", "elder_cells", "hole_start", "hole_max", "thresholds", "threshold_spins", "retrigger_spins", "max_awarded"],
+      "properties": {
+        "entry_spins": {"const": [8, 12, 16]}, "elder_cells": {"const": [0, 3, 6, 15]},
+        "hole_start": {"const": 2}, "hole_max": {"const": 256}, "thresholds": {"const": [4, 8, 12]},
+        "threshold_spins": {"const": 2}, "retrigger_spins": {"const": 5}, "max_awarded": {"const": 50}
+      }
+    },
+    "boss_hunt": {
+      "type": "object", "additionalProperties": false,
+      "required": ["firing", "hp", "bounties", "rounds", "damage"],
+      "properties": {
+        "firing": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "array", "prefixItems": [{"enum": ["blank", "W", "Z1", "Z2"]}, {"$ref": "#/$defs/weight"}], "minItems": 2, "items": false}},
+        "hp": {"allOf": [{"$ref": "#/$defs/triple"}, {"items": {"minimum": 1}}]},
+        "bounties": {"$ref": "#/$defs/triple"}, "rounds": {"const": 3}, "damage": {"const": {"W": 1, "Z1": 2}}
+      }
+    },
+    "descent_columns": {"const": ["ammo_weight", "ammo_hundredths", "relic_weight", "relic_step", "lurker_weight", "bullet_weight"]},
+    "descent": {
+      "type": "array", "minItems": 10, "maxItems": 10,
+      "items": {
+        "type": "array", "minItems": 6, "items": false,
+        "prefixItems": [{"$ref": "#/$defs/weight"}, {"$ref": "#/$defs/amount"}, {"$ref": "#/$defs/weight"}, {"$ref": "#/$defs/amount"}, {"$ref": "#/$defs/weight"}, {"$ref": "#/$defs/weight"}]
+      }
+    }
+  },
+  "$defs": {
+    "amount": {"type": "integer", "minimum": 0},
+    "weight": {"type": "integer", "minimum": 0, "maximum": 4294967296},
+    "triple": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/amount"}},
+    "grid": {
+      "type": "object", "additionalProperties": false, "required": ["proposals", "lantern", "fill"],
+      "properties": {
+        "proposals": {
+          "type": "object", "additionalProperties": false,
+          "required": ["H3_inner", "H3_outer", "H2", "H1", "Z4", "lantern"],
+          "patternProperties": {"^(H3_inner|H3_outer|H2|H1|Z4|lantern)$": {"$ref": "#/$defs/weight"}}
+        },
+        "lantern": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "array", "prefixItems": [{"enum": ["Z3", "Z3E"]}, {"$ref": "#/$defs/weight"}], "minItems": 2, "items": false}},
+        "fill": {"type": "array", "minItems": 8, "maxItems": 8, "items": {"type": "array", "prefixItems": [{"enum": ["L1", "L2", "L3", "L4", "M", "W", "Z1", "Z2"]}, {"$ref": "#/$defs/weight"}], "minItems": 2, "items": false}}
+      }
+    }
+  }
+}

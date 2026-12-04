@@ -1,0 +1,188 @@
+{
+  "blender": "5.2.5 LTS",
+  "engine": "BLENDER_EEVEE",
+  "modes": {
+    "16x9": {
+      "canvas": [
+        1920,
+        1080
+      ],
+      "expected": 15,
+      "markers": [
+        {
+          "x": 540.50014535366,
+          "y": 422.49966084146007,
+          "pixels": 81,
+          "touches_border": false
+        },
+        {
+          "x": 540.5380957229644,
+          "y": 553.6534900160077,
+          "pixels": 78,
+          "touches_border": false
+        },
+        {
+          "x": 540.5384247855532,
+          "y": 682.3458985101591,
+          "pixels": 78,
+          "touches_border": false
+        },
+        {
+          "x": 675.1313181407502,
+          "y": 540.1322679115182,
+          "pixels": 95,
+          "touches_border": false
+        },
+        {
+          "x": 675.1313246084018,
+          "y": 394.86908842068925,
+          "pixels": 95,
+          "touches_border": false
+        },
+        {
+          "x": 675.1314007295126,
+          "y": 682.1315659070375,
+          "pixels": 95,
+          "touches_border": false
+        },
+        {
+          "x": 864.9995488672683,
+          "y": 521.000098072333,
+          "pixels": 100,
+          "touches_border": false
+        },
+        {
+          "x": 864.9997820909266,
+          "y": 355.4997094545688,
+          "pixels": 108,
+          "touches_border": false
+        },
+        {
+          "x": 865.0412768102498,
+          "y": 682.5456671975916,
+          "pixels": 109,
+          "touches_border": false
+        },
+        {
+          "x": 1146.0322037626663,
+          "y": 492.1169490593334,
+          "pixels": 141,
+          "touches_border": false
+        },
+        {
+          "x": 1146.0386134787923,
+          "y": 297.03811967271736,
+          "pixels": 143,
+          "touches_border": false
+        },
+        {
+          "x": 1146.0774523350892,
+          "y": 682.9999723684793,
+          "pixels": 142,
+          "touches_border": false
+        },
+        {
+          "x": 1597.9999191147185,
+          "y": 446.9331877345811,
+          "pixels": 194,
+          "touches_border": false
+        },
+        {
+          "x": 1598.0001000625139,
+          "y": 204.0002601625358,
+          "pixels": 196,
+          "touches_border": false
+        },
+        {
+          "x": 1598.0003134114531,
+          "y": 683.9326357348536,
+          "pixels": 194,
+          "touches_border": false
+        }
+      ],
+      "render": "blender-08gate-16x9.png"
+    },
+    "9x16": {
+      "canvas": [
+        1080,
+        1920
+      ],
+      "expected": 15,
+      "markers": [
+        {
+          "x": 65.04515196404321,
+          "y": 1125.0458651916556,
+          "pixels": 99,
+          "touches_border": false
+        },
+        {
+          "x": 65.09153126216616,
+          "y": 968.0000400218017,
+          "pixels": 98,
+          "touches_border": false
+        },
+        {
+          "x": 65.09205732478819,
+          "y": 806.9996997523716,
+          "pixels": 98,
+          "touches_border": false
+        },
+        {
+          "x": 281.4606143647868,
+          "y": 769.0426703157726,
+          "pixels": 129,
+          "touches_border": false
+        },
+        {
+          "x": 281.499935160659,
+          "y": 1127.5004214557164,
+          "pixels": 121,
+          "touches_border": false
+        },
+        {
+          "x": 281.5000972716255,
+          "y": 950.5001621193759,
+          "pixels": 121,
+          "touches_border": false
+        },
+        {
+          "x": 594.9995096511591,
+          "y": 925.4995976624895,
+          "pixels": 156,
+          "touches_border": false
+        },
+        {
+          "x": 595.0004331364771,
+          "y": 714.4219323299848,
+          "pixels": 154,
+          "touches_border": false
+        },
+        {
+          "x": 595.0359266971964,
+          "y": 1131.5386727752336,
+          "pixels": 155,
+          "touches_border": false
+        },
+        {
+          "x": 1076.9996512998916,
+          "y": 886.4996077123781,
+          "pixels": 90,
+          "touches_border": true
+        },
+        {
+          "x": 1077.0280349122384,
+          "y": 1137.5794763164254,
+          "pixels": 89,
+          "touches_border": true
+        },
+        {
+          "x": 1077.0283409693693,
+          "y": 629.420795142435,
+          "pixels": 89,
+          "touches_border": true
+        }
+      ],
+      "render": "blender-08gate-9x16.png"
+    }
+  }
+}

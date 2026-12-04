@@ -1,0 +1,50 @@
+{
+  "base_half_width_pp": 0.5785202236837171,
+  "base_pp": 57.166603493333334,
+  "config_sha256": "1ba947d91887c3ef63289aef4d15bee03be3f3aa748d9221aa06eab0abbce4cd",
+  "config_version": "g3-night-trial-w320",
+  "seed": 770073,
+  "source_sha256": "1efeef6fbdd74a1981e14c2b4c0f11466aae456d7510463a42bff18bf00f032a",
+  "strata": [
+    {
+      "count": 0,
+      "half_width_pp": 0.1809086139351917,
+      "mean_pp": 13.93737,
+      "n": 300000,
+      "probability": 0.975,
+      "start": 0
+    },
+    {
+      "count": 2,
+      "half_width_pp": 20.428593674517575,
+      "mean_pp": 339.75357,
+      "n": 300000,
+      "probability": 0.01525,
+      "start": 300000
+    },
+    {
+      "count": 3,
+      "half_width_pp": 52.02666699103926,
+      "mean_pp": 1629.4211166666666,
+      "n": 300000,
+      "probability": 0.00675,
+      "start": 600000
+    },
+    {
+      "count": 4,
+      "half_width_pp": 106.69839325778388,
+      "mean_pp": 5776.25987,
+      "n": 300000,
+      "probability": 0.002,
+      "start": 900000
+    },
+    {
+      "count": 5,
+      "half_width_pp": 194.04476005487015,
+      "mean_pp": 15845.313523333334,
+      "n": 300000,
+      "probability": 0.001,
+      "start": 1200000
+    }
+  ]
+}
