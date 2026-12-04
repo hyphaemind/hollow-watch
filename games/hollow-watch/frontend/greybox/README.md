@@ -1,54 +1,35 @@
-# Hollow Watch P2 greybox
+# Hollow Watch browser demo
 
-Development blockout, separate from the title's Svelte frontend and release build. The default build uses a loopback play-money wallet. The public recorded-round demo at https://arrojchino.github.io/hollow-watch/ uses no wallet or account.
+[Play on GitHub Pages](https://arrojchino.github.io/hollow-watch/) · [Game design](../../design/GDD.md) · [GitHub Actions](https://github.com/hyphaemind/hollow-watch/actions/workflows/ci.yml)
 
-## Public preview build
+## GitHub build
 
-```sh
-npm --prefix games/hollow-watch/frontend/greybox --workspaces=false run build -- --mode preview-public --outDir /path/to/preview/hollow-watch
-```
+[Hollow Watch CI](https://github.com/hyphaemind/hollow-watch/actions/workflows/ci.yml) runs on pull requests, pushes to `main`, and manual requests. It builds the static browser demo, checks the window layout, and replays all 18 recorded cases in Chromium at desktop and portrait sizes. The `hollow-watch-pages` artifact contains only the site files and their license notices. GitHub Pages serves the published contents at `/hollow-watch/`.
 
-Use an empty output directory, include `node_modules/three/LICENSE` as `THREE-LICENSE.txt`, and serve the directory as static files. The mode bundles only the supported P1 case events and uses the same timeline; Base rotation cycles through the recorded base cases, and the native selector lets players choose a specific case, including Boss Hunt. Withdrawals, odds, balances and buy flows are outside this demo. The status live region announces readiness, results and errors. The Vite base is relative so the build runs under a Pages subdirectory.
+## Case file
 
-## Run from the studio root
+[Recorded books](../../mock/outcomes.json) supply event order and awards. The browser presents the outcomes.
 
-```sh
-npm --prefix games/hollow-watch/frontend/greybox --workspaces=false ci
-.venv/Scripts/python games/hollow-watch/mock/serve.py --port 8787
-```
+| Group | Cases |
+| --- | --- |
+| Base | No win, small win, big win, two-scatter tease, and a connection interruption |
+| Night Watch | Zero to three Elders, retrigger, and the bullet-hole cap |
+| Boss Hunt | Three tiers and a failed hunt |
+| The Descent | Win, loss, and maximum win |
 
-In a second terminal:
+## Project map
 
-```sh
-npm --prefix games/hollow-watch/frontend/greybox --workspaces=false run dev -- --port 5198
-```
+| Area | Source |
+| --- | --- |
+| Scene and lighting | [Facade](building-mass.mjs), [textures](world-textures.mjs), [atmosphere](world-atmosphere.mjs), [lamps](harbor-lamps.mjs) |
+| Symbols and camera | [Emblems](ui-symbols.mjs), [3D actors](scene.mjs), [camera matching](camera-match.mjs), [opening layout](../../layout/hollow-watch-layout.json) |
+| Animation and sound | [Timeline](timeline.mjs), [investigator](world-investigator.mjs), [world motion](world-motion.mjs), [audio cues](audio-sheet.mjs) |
+| UI | [HUD markup](index.html), [styles](style.css), [round controller](main.mjs) |
+| Visual and audio assets | [Art credits](art/CREDITS.md), [audio credits](audio/CREDITS.md), [asset provenance](../../docs/ASSETS.md) |
 
-Open `http://127.0.0.1:5198/` and pick a recorded case. **Spin** uses the loopback wallet; **Replay** reads the same book without debiting or settling. During a win count, Spin becomes **Skip count**, then **Close result**. **Round grid** exposes landed symbols as text. Stop both terminals when done.
+## Studio and QA references
 
-- Default: `?renderer=webgl` uses `WebGLRenderer`.
-- `?renderer=webgpu` tries `WebGPURenderer` with its automatic WebGL 2 fallback.
-- `?renderer=fallback` uses `WebGPURenderer` with forced WebGL 2. The HUD names the actual backend.
-
-### Brick Inn look study (local only)
-
-Open `http://127.0.0.1:5198/?look=brick` for the procedural Brick Inn study. It uses WebGL 2 and defaults to AgX. Add `&tone=aces` for the tone-mapping comparison, or `&grade=night` / `&grade=boss` to preview alternate palettes on the same recorded Base case. These parameters are visual overrides, not feature implementations. The public preview excludes this module.
-
-The study keeps the P2 cameras and openings, with procedural masonry, timber shutters, cobbles, and warm wall lanterns. It is not the P3 deliverable: the geometry is still based on the greybox, and the production block, baked lightmaps, state LUTs, and physical-device testing are not included.
-
-```sh
-npm --prefix games/hollow-watch/frontend/greybox --workspaces=false test
-npm --prefix games/hollow-watch/frontend/greybox --workspaces=false run check:layout
-npm --prefix games/hollow-watch/frontend/greybox --workspaces=false run build
-```
-
-## What this slice proves
-
-- JSON quads cut actual holes in three planar facades and locate the named scene anchors. The right-wall source quads have opposite winding and are normalized before tessellation. Separate perspective stop cameras use distinct transforms and FOVs with aspect-specific calibrated geometry; this is one block topology in two framings, not a claim that one rigid production mesh already matches both templates.
-- Portrait at 360 CSS px needs a layout deviation. The source front quads are only 43.2 CSS px across. The prototype slightly widens them and flattens the perspective slope of the side windows. At 360×640 the narrowest actual projected opening is 45.09 CSS px. The projection check includes every rendered opening corner against the source tolerance and checks a conservative projected hero bound in idle and every aim pose. Screens narrower than 360 CSS px are not certified.
-- The P1 wallet returns the recorded reveal, cue, shot order, credits and final amounts. The client plays the sequence, acknowledges active rounds and presents the wallet-reported balance. It neither selects winning symbols nor calculates payouts. On reauthentication, an acknowledged prefix reconstructs the board and hits without charging or playing those beats again.
-- **Boss Hunt blockout:** the three clear cases and the failed hunt use the P1 `bossStart`, `bossDamage`, `bossTierClear` and `bossEnd` events. A facade proxy opens up reels 3–5; reels 1–2 show the recorded firing grid and Z2 multiplier labels. HP, rounds (including resets), bounties and the bank come from the book. The impact beat moves a trailing HP bar unless reduced motion is requested. Resume restores the recorded state; Replay never touches the wallet balance.
-- `responsive-design` guided the aspect-specific reflow and viewport sizing; `motion` guided the reduced-motion path and restrained effects; `expose-canvas-content-to-browser-features` guided the use of native DOM controls and a text grid instead of canvas-only controls.
-
-## Open P2 work
-
-This is a playable base and Boss Hunt vertical slice, not a full presentation gate signoff. Other feature books are rejected intentionally. The Boss Hunt breach and damage tints are placeholders, not the final fractured facade or rigged boss. The Base sequence has placeholder procedural sound; final audio, character IK, streaming to a second block, final VFX and full tier-specific choreography are not implemented. QA uses Edge with software WebGL on emulated viewport sizes, not real hardware. The Android device matrix and final renderer choice are still open. The isolated build emits a Three.js chunk-size warning; no distribution was built into the title's normal release flow.
+- `npm run build:demo` invokes Vite’s recorded mode. The default Vite mode is for the studio mock wallet on port 8787. The Pages artifact comes from the recorded mode.
+- [Capture and playback tools](../../tools/demo/) support videos, timed captures, and portable QA archives. Set `HW_BROWSER` to use a specific Chromium executable for playback checks.
+- Optional art-review inputs use `HOLLOW_WATCH_CC0_DIR` and `HOLLOW_WATCH_HARBOR_DIR` on the studio’s development server. The Pages build uses bundled art. [Megascans source files](../../assets_src/megascans/README.md) are licensed for team use and stay out of the Pages artifact.
+- [P2 checkpoint](../../docs/G3_P2_CHECKPOINT.md) records the original blockout and its layout constraints. [Gameplay media](../../docs/media/) keeps the captured versions for reference.

@@ -547,11 +547,10 @@ async function start() {
 		diag.backend = renderer.backend.isWebGPUBackend ? 'WebGPURenderer / WebGPU' :
 			`WebGPURenderer / WebGL 2 (${backend === 'fallback' ? 'forced' : 'automatic'} fallback)`;
 	}
-	// Look development is suspended: the baked atlas failed P3. The scene is a
-	// greybox dressed with CC0 PBR sets served from /cc0; with none present it falls
-	// back to the flat greys, so the public preview build is unaffected.
-	const { loadMaterials } = await import('./materials.mjs');
-	look = await loadMaterials().catch(() => null);
+	if (!publicPreview) {
+		const { loadMaterials } = await import('./materials.mjs');
+		look = await loadMaterials().catch(() => null);
+	}
 	const illustrated = !look && await prepareHarborArt({
 		brick: harborBrick, cobblestone: harborCobbles, plaster: harborPlaster,
 		'sky-16x9': harborSkyWide, 'sky-9x16': harborSkyTall,

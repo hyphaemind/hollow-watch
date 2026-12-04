@@ -1,0 +1,61 @@
+name: Hollow Watch CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hollow-watch-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    name: Build and test the GitHub Pages demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: games/hollow-watch/frontend/greybox
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: games/hollow-watch/frontend/greybox/package-lock.json
+      - run: npm ci
+      - name: Check dependencies and the recorded outcomes
+        run: |
+          npm audit --audit-level=high
+          npm test
+          npm run check:layout
+      - name: Build the static demo
+        run: |
+          npm run build:demo
+          test -s dist/index.html
+          test -s dist/CINZEL-OFL.txt
+          test -s dist/BUNDLED-LICENSES.md
+      - name: Verify all cases at the GitHub Pages subpath
+        run: |
+          npx playwright-core install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/hollow-watch-preview"
+          ln -s "$PWD/dist" "$RUNNER_TEMP/hollow-watch-preview/hollow-watch"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/hollow-watch-preview" &
+          server=$!
+          trap 'kill "$server"' EXIT
+          url=http://127.0.0.1:8765/hollow-watch/
+          curl --silent --show-error --fail --retry 5 --retry-connrefused "$url" > /dev/null
+          node ../../tools/demo/verify-offline.mjs "$url" --web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hollow-watch-pages
+          path: games/hollow-watch/frontend/greybox/dist/
+          if-no-files-found: error
+          retention-days: 7
