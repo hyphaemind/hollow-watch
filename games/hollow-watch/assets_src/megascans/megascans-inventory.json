@@ -1,0 +1,163 @@
+[
+ {
+  "item": "industrial_decal_leak_02",
+  "zip": "industrial_decal_leak_02_tdlodebc_2k_ue_mid.zip",
+  "zip_bytes": 3400203,
+  "members": 5,
+  "unpacked_bytes": 3423139,
+  "meshes": [
+   {
+    "file": "tdlodebc_tier_2.gltf",
+    "bytes": 1433
+   }
+  ],
+  "texture_count": 1,
+  "texture_bytes": 3403945,
+  "maps": {
+   "unknown": 1
+  },
+  "resolutions": {
+   "1024x2048": 1
+  },
+  "other_files": [
+   "tdlodebc.json",
+   "tdlodebc_tier_2_data.bin"
+  ],
+  "dir": "games\\hollow-watch\\assets_src\\megascans\\industrial_decal_leak_02"
+ },
+ {
+  "item": "modular_building_1st_floor_kit",
+  "zip": "modular_building_1st_floor_kit_ulxqchsdw_gltf_mid.zip",
+  "zip_bytes": 7906749,
+  "members": 5,
+  "unpacked_bytes": 7904533,
+  "meshes": [
+   {
+    "file": "Modular_Building_1st_Floor_Kit_ulxqchsdw_Mid.gltf",
+    "bytes": 9650
+   }
+  ],
+  "texture_count": 3,
+  "texture_bytes": 7531175,
+  "maps": {
+   "albedo": 1,
+   "normal": 1,
+   "orm": 1
+  },
+  "resolutions": {
+   "2048x2048": 3
+  },
+  "other_files": [
+   "Modular_Building_1st_Floor_Kit_ulxqchsdw_Mid.bin"
+  ],
+  "dir": "games\\hollow-watch\\assets_src\\megascans\\modular_building_1st_floor_kit"
+ },
+ {
+  "item": "modular_building_ground_floor_kit",
+  "zip": "modular_building_ground_floor_kit_vb3hcbpdw_gltf_mid.zip",
+  "zip_bytes": 7928061,
+  "members": 5,
+  "unpacked_bytes": 7925810,
+  "meshes": [
+   {
+    "file": "Modular_Building_Ground_Floor_Kit_vb3hcbpdw_Mid.gltf",
+    "bytes": 11051
+   }
+  ],
+  "texture_count": 3,
+  "texture_bytes": 6914991,
+  "maps": {
+   "albedo": 1,
+   "normal": 1,
+   "orm": 1
+  },
+  "resolutions": {
+   "2048x2048": 3
+  },
+  "other_files": [
+   "Modular_Building_Ground_Floor_Kit_vb3hcbpdw_Mid.bin"
+  ],
+  "dir": "games\\hollow-watch\\assets_src\\megascans\\modular_building_ground_floor_kit"
+ },
+ {
+  "item": "modular_building_roof_kit",
+  "zip": "modular_building_roof_kit_vjrxedtdw_gltf_mid.zip",
+  "zip_bytes": 6246763,
+  "members": 5,
+  "unpacked_bytes": 6244847,
+  "meshes": [
+   {
+    "file": "Modular_Building_Roof_Kit_vjrxedtdw_Mid.gltf",
+    "bytes": 9605
+   }
+  ],
+  "texture_count": 3,
+  "texture_bytes": 5965434,
+  "maps": {
+   "albedo": 1,
+   "normal": 1,
+   "orm": 1
+  },
+  "resolutions": {
+   "2048x2048": 3
+  },
+  "other_files": [
+   "Modular_Building_Roof_Kit_vjrxedtdw_Mid.bin"
+  ],
+  "dir": "games\\hollow-watch\\assets_src\\megascans\\modular_building_roof_kit"
+ },
+ {
+  "item": "modular_building_trim_kit",
+  "zip": "modular_building_trim_kit_vdjhfg2dw_gltf_mid.zip",
+  "zip_bytes": 4862018,
+  "members": 5,
+  "unpacked_bytes": 4860312,
+  "meshes": [
+   {
+    "file": "Modular_Building_Trim_Kit_vdjhfg2dw_Mid.gltf",
+    "bytes": 8204
+   }
+  ],
+  "texture_count": 3,
+  "texture_bytes": 4676716,
+  "maps": {
+   "albedo": 1,
+   "normal": 1,
+   "orm": 1
+  },
+  "resolutions": {
+   "2048x2048": 3
+  },
+  "other_files": [
+   "Modular_Building_Trim_Kit_vdjhfg2dw_Mid.bin"
+  ],
+  "dir": "games\\hollow-watch\\assets_src\\megascans\\modular_building_trim_kit"
+ },
+ {
+  "item": "street_cobblestone",
+  "zip": "street_cobblestone_sbeuj_gltf_mid.zip",
+  "zip_bytes": 11588395,
+  "members": 5,
+  "unpacked_bytes": 11585774,
+  "meshes": [
+   {
+    "file": "Street_Cobblestone_sbeuj_Mid.gltf",
+    "bytes": 3925
+   }
+  ],
+  "texture_count": 3,
+  "texture_bytes": 11300821,
+  "maps": {
+   "albedo": 1,
+   "normal": 1,
+   "orm": 1
+  },
+  "resolutions": {
+   "2048x2048": 3
+  },
+  "other_files": [
+   "Street_Cobblestone_sbeuj_Mid.bin"
+  ],
+  "dir": "games\\hollow-watch\\assets_src\\megascans\\street_cobblestone"
+ }
+]
