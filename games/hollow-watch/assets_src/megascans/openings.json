@@ -1,0 +1,157 @@
+{
+ "ground_shopfront": {
+  "kit": "modular_building_ground_floor_kit",
+  "piece_index": 0,
+  "object": "vb3hcbpdw_LOD0_TIER2_000_MatID_1_0",
+  "size_m": [
+   5.001,
+   0.698,
+   4.001
+  ],
+  "facade_depth_m": 0.22,
+  "openings": [
+   {
+    "x_min": 0.76,
+    "x_max": 4.2,
+    "z_min": 0.199,
+    "z_max": 3.279,
+    "cells": 6186,
+    "w_m": 3.44,
+    "h_m": 3.08,
+    "centre_x_m": 2.48,
+    "centre_z_m": 1.739
+   }
+  ]
+ },
+ "ground_double_doors": {
+  "kit": "modular_building_ground_floor_kit",
+  "piece_index": 1,
+  "object": "vb3hcbpdw_LOD0_TIER2_001_MatID_1_0",
+  "size_m": [
+   4.001,
+   1.064,
+   4.002
+  ],
+  "facade_depth_m": 0.22,
+  "openings": [
+   {
+    "x_min": 0.839,
+    "x_max": 3.199,
+    "z_min": -0.0,
+    "z_max": 3.28,
+    "cells": 4745,
+    "w_m": 2.36,
+    "h_m": 3.28,
+    "centre_x_m": 2.019,
+    "centre_z_m": 1.64
+   }
+  ]
+ },
+ "ground_shop_window": {
+  "kit": "modular_building_ground_floor_kit",
+  "piece_index": 2,
+  "object": "vb3hcbpdw_LOD0_TIER2_002_MatID_1_0",
+  "size_m": [
+   4.002,
+   0.694,
+   4.0
+  ],
+  "facade_depth_m": 0.22,
+  "openings": [
+   {
+    "x_min": 0.838,
+    "x_max": 3.198,
+    "z_min": 0.52,
+    "z_max": 3.24,
+    "cells": 3921,
+    "w_m": 2.36,
+    "h_m": 2.72,
+    "centre_x_m": 2.018,
+    "centre_z_m": 1.88
+   }
+  ]
+ },
+ "first_sash_window": {
+  "kit": "modular_building_1st_floor_kit",
+  "piece_index": 0,
+  "object": "ulxqchsdw_LOD0_TIER2_000_MatID_1_0",
+  "size_m": [
+   2.001,
+   0.442,
+   3.501
+  ],
+  "facade_depth_m": 0.06,
+  "openings": [
+   {
+    "x_min": 0.359,
+    "x_max": 1.639,
+    "z_min": 0.8,
+    "z_max": 2.76,
+    "cells": 1568,
+    "w_m": 1.28,
+    "h_m": 1.96,
+    "centre_x_m": 0.999,
+    "centre_z_m": 1.78
+   }
+  ]
+ },
+ "first_tall_window": {
+  "kit": "modular_building_1st_floor_kit",
+  "piece_index": 1,
+  "object": "ulxqchsdw_LOD0_TIER2_001_MatID_1_0",
+  "size_m": [
+   2.001,
+   0.432,
+   3.502
+  ],
+  "facade_depth_m": 0.06,
+  "openings": [
+   {
+    "x_min": 0.36,
+    "x_max": 1.64,
+    "z_min": 0.799,
+    "z_max": 2.759,
+    "cells": 1568,
+    "w_m": 1.28,
+    "h_m": 1.96,
+    "centre_x_m": 1.0,
+    "centre_z_m": 1.779
+   }
+  ]
+ },
+ "roof_mansard_dormer": {
+  "kit": "modular_building_roof_kit",
+  "piece_index": 0,
+  "object": "vjrxedtdw_LOD0_TIER2_000_MatID_1_0",
+  "size_m": [
+   3.5,
+   5.046,
+   5.5
+  ],
+  "facade_depth_m": 0.0035,
+  "openings": [
+   {
+    "x_min": 0.88,
+    "x_max": 2.64,
+    "z_min": 1.28,
+    "z_max": 2.72,
+    "cells": 983,
+    "w_m": 1.76,
+    "h_m": 1.44,
+    "centre_x_m": 1.76,
+    "centre_z_m": 2.0
+   },
+   {
+    "x_min": 1.68,
+    "x_max": 1.84,
+    "z_min": 2.96,
+    "z_max": 3.6,
+    "cells": 27,
+    "w_m": 0.16,
+    "h_m": 0.64,
+    "centre_x_m": 1.76,
+    "centre_z_m": 3.28
+   }
+  ]
+ }
+}
