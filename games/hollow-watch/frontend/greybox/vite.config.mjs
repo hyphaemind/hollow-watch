@@ -10,9 +10,14 @@ const types = { '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.jpg': 'ima
 const served = [['/harbor-local', 'HOLLOW_WATCH_HARBOR_DIR'], ['/cc0', 'HOLLOW_WATCH_CC0_DIR']];
 export default defineConfig(({ mode }) => ({
 	base: './',
+	build: { license: mode === 'preview-public' ? { fileName: 'BUNDLED-LICENSES.md' } : false },
 	server: { fs: { allow: [local('./'), local('../../layout/')] } },
 	plugins: [{
 		name: 'hollow-watch-recorded-preview',
+		generateBundle() {
+			if (mode !== 'preview-public') return;
+			this.emitFile({ type: 'asset', fileName: 'CINZEL-OFL.txt', source: readFileSync(local('./art/Cinzel-OFL.txt')) });
+		},
 		resolveId(id) { if (id === 'virtual:recorded-preview') return '\0' + id; },
 		load(id) {
 			if (id !== '\0virtual:recorded-preview') return;

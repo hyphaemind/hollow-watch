@@ -1,3 +1,17 @@
 node_modules/
 dist/
 .vite/
+
+# Local environment and Python tooling
+.env
+.env.*
+*.pem
+*.key
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS metadata
+.DS_Store
+Thumbs.db

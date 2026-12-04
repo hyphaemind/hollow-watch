@@ -1,20 +1,111 @@
-import path from 'node:path';import {pathToFileURL,fileURLToPath} from 'node:url';import {readFileSync,writeFileSync} from 'node:fs';import assert from 'node:assert/strict';
-const [dir,mode='all']=process.argv.slice(2); const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'); const {chromium}=await import(pathToFileURL(path.join(root,'frontend/greybox/node_modules/playwright-core/index.mjs')));
-const expected=JSON.parse(readFileSync(path.join(root,'mock/outcomes.json'))).cases;
-const browser=await chromium.launch({executablePath:process.env.HW_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],headless:true});
-try{for(const [aspect,w,h] of [['desktop',1280,720],['vertical',360,640]]){
- const ctx=await browser.newContext({viewport:{width:w,height:h},offline:true,deviceScaleFactor:1,reducedMotion:'reduce'});const p=await ctx.newPage();const errs=[],network=[],runs=[];
- p.on('pageerror',e=>errs.push(String(e)));p.on('console',x=>{if(x.type()==='error')errs.push(x.text())});p.on('request',r=>{if(/^https?:/.test(r.url())) network.push(r.url())});
- await p.clock.install({time:new Date('2026-01-01T12:00:00Z')});await p.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
- await p.goto(pathToFileURL(path.resolve(dir,'extracted/Hollow Watch.html')).href);await p.waitForSelector('#spin:enabled',{timeout:15000});
- const menu=await p.locator('#case option').evaluateAll(a=>a.map(x=>x.value).filter(x=>x!=='rotation'));if(mode==='all')assert.deepEqual([...menu].sort(),Object.keys(expected).sort());
- for(const name of menu){await p.selectOption('#case',name);await p.locator('#spin').press('Enter');let got,shot=false;for(let k=0;k<230;k++){
-   await p.clock.fastForward(2400);got=await p.evaluate(()=>({phase:document.querySelector('#stage').dataset.phase,win:document.querySelector('#win').textContent,status:document.querySelector('#status').textContent,ready:!document.querySelector('#case').disabled}));
-   if(got.phase==='error')throw Error(JSON.stringify(got));
-   if(!shot&&((name==='boss_tier_1'&&got.phase==='boss-grid')||(name==='night_watch_retrigger'&&got.phase.includes('retrigger'))||(name==='descent_win'&&got.phase.includes('floor')))){await p.clock.fastForward(90);const cdp=await ctx.newCDPSession(p);const {data}=await cdp.send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(path.join(dir,`${aspect}-${name}.png`),Buffer.from(data,'base64'));await cdp.detach();shot=true;}
-   if(got.phase==='settled'&&got.ready)break;
-  }
-  assert.ok(got.ready && got.phase==='settled',name+': '+JSON.stringify(got));assert.equal(got.win,(expected[name].payoutMultiplier/100).toFixed(2)+'x'); runs.push({name,...got});
- }
- assert.deepEqual(errs,[]);assert.deepEqual(network,[]);console.log(aspect,`${runs.length}/${menu.length} recorded outcomes settled; HTTP requests: ${network.length}; browser errors: ${errs.length}`,runs.map(r=>r.name).join(','));writeFileSync(path.join(dir,`offline-${aspect}.json`),JSON.stringify({aspect,runs,network,errs},null,2));await ctx.close();
-}}finally{await browser.close()}
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { readFileSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const [target, mode = 'all'] = process.argv.slice(2);
+const preview = mode === '--web' ? new URL(target) : null;
+const location = preview ?? pathToFileURL(path.resolve(target, 'extracted/Hollow Watch.html'));
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const { chromium } = await import(pathToFileURL(path.join(root, 'frontend/greybox/node_modules/playwright-core/index.mjs')));
+const expected = JSON.parse(readFileSync(path.join(root, 'mock/outcomes.json'), 'utf8')).cases;
+const executablePath = process.env.HW_BROWSER ||
+    (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : undefined);
+const viewports = [['desktop', 1280, 720], ['vertical', 360, 640]];
+const captures = new Map([
+    ['boss_tier_1', 'boss-grid'],
+    ['night_watch_retrigger', 'retrigger'],
+    ['descent_win', 'floor'],
+]);
+
+async function readRound(page) {
+    return page.evaluate(() => ({
+        phase: document.querySelector('#stage').dataset.phase,
+        win: document.querySelector('#win').textContent,
+        status: document.querySelector('#status').textContent,
+        ready: !document.querySelector('#case').disabled,
+    }));
+}
+
+async function settleCase(page, name, aspect) {
+    await page.selectOption('#case', name);
+    await page.locator('#spin').press('Enter');
+
+    let result;
+    let shot = false;
+    for (let tick = 0; tick < 230; tick++) {
+        await page.clock.fastForward(2400);
+        result = await readRound(page);
+        if (result.phase === 'error') throw new Error(JSON.stringify(result));
+        if (!preview && !shot && captures.has(name) && result.phase.includes(captures.get(name))) {
+            await page.clock.fastForward(90);
+            const session = await page.context().newCDPSession(page);
+            const { data } = await session.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+            writeFileSync(path.join(target, [aspect, name].join('-') + '.png'), Buffer.from(data, 'base64'));
+            await session.detach();
+            shot = true;
+        }
+        if (result.phase === 'settled' && result.ready) break;
+    }
+
+    assert.ok(result.ready && result.phase === 'settled', JSON.stringify({ name, ...result }));
+    assert.equal(result.win, (expected[name].payoutMultiplier / 100).toFixed(2) + 'x', name);
+    return { name, ...result };
+}
+
+const browser = await chromium.launch({
+    executablePath,
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    headless: true,
+});
+
+try {
+    for (const [aspect, width, height] of viewports) {
+        const context = await browser.newContext({
+            viewport: { width, height }, offline: !preview, deviceScaleFactor: 1, reducedMotion: 'reduce',
+        });
+        try {
+            const page = await context.newPage();
+            const errors = [];
+            const unexpected = [];
+            const runs = [];
+            page.on('pageerror', err => errors.push(String(err)));
+            page.on('console', message => {
+                if (message.type() === 'error') errors.push(message.text());
+            });
+            page.on('response', response => {
+                if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+            });
+            page.on('request', request => {
+                const url = new URL(request.url());
+                if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+                if (!preview || url.origin !== preview.origin || !url.pathname.startsWith(preview.pathname)) {
+                    unexpected.push(url.href);
+                }
+            });
+
+            await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+            await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
+            await page.goto(location.href);
+            await page.waitForSelector('#spin:enabled', { timeout: 15000 });
+            if (preview) assert.equal(await page.locator('#stage').getAttribute('data-look'), 'painted-harbor');
+            const menu = await page.locator('#case option').evaluateAll(
+                options => options.map(option => option.value).filter(value => value !== 'rotation'),
+            );
+            if (preview || mode === 'all') assert.deepEqual([...menu].sort(), Object.keys(expected).sort());
+            for (const name of menu) runs.push(await settleCase(page, name, aspect));
+
+            assert.deepEqual(unexpected, []);
+            assert.deepEqual(errors, []);
+            console.log(aspect, runs.length + '/' + menu.length + ' recorded outcomes settled', 'unexpected requests: 0; browser errors: 0');
+            if (!preview) {
+                const report = { aspect, runs, network: unexpected, errs: errors };
+                writeFileSync(path.join(target, 'offline-' + aspect + '.json'), JSON.stringify(report, null, 2));
+            }
+        } finally {
+            await context.close();
+        }
+    }
+} finally {
+    await browser.close();
+}
