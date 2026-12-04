@@ -1,6 +1,10 @@
 # Hollow Watch
 
-G1 concept scaffold. Local development only; `LEGAL_REVIEW_PENDING`.
+The browser demo replays 18 recorded cases. The studio integration and production math remain under review (`LEGAL_REVIEW_PENDING`).
+
+[Play on GitHub Pages](https://arrojchino.github.io/hollow-watch/) · [Demo build and QA](frontend/greybox/README.md) · [Gameplay media](docs/media/)
+
+## Design and development checkpoints
 
 - [Game design summary](design/GDD.md)
 - [Technical design summary](design/TECHNICAL_DESIGN.md)
@@ -24,7 +28,9 @@ G1 concept scaffold. Local development only; `LEGAL_REVIEW_PENDING`.
 - [P2 Base landing and settlement timing, with browser captures](docs/P2_BASE_TIMELINE_CHECKPOINT.md)
 - [Original brief](docs/brief/01-MASTER-PROMPT.md) and [authoritative layout](layout/hollow-watch-layout.json)
 
-**Not a production game.** `game.yaml`, generated reel sets, the factory frontend entrypoint and factory fixture stubs are template data. Their paytable, RTP, level settings, renderer and game rules do not apply to Hollow Watch. Do not run the factory math, start its demo or package the template for release. G3 and P2 have started; candidate math is not calibrated.
+## Studio scaffold
+
+The `game.yaml`, generated reel sets, factory frontend entrypoint and factory fixture stubs are studio template data. Their paytable, RTP, level settings, renderer and game rules do not apply to Hollow Watch. Do not run the factory math, start its demo or package the template for release. G3 and P2 have started; candidate math is not calibrated.
 
 From the studio root, verify the scaffold:
 
