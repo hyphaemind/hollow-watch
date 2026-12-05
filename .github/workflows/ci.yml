@@ -5,11 +5,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      publish_public:
-        description: Publish to hyphaemind/hollow-watch-demo
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -20,6 +15,8 @@ concurrency:
 
 jobs:
   demo:
+    outputs:
+      publish: ${{ steps.pages.outputs.enabled }}
     name: Build and test the GitHub Pages demo
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -58,11 +55,11 @@ jobs:
         run: |
           npx playwright-core install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/hollow-watch-preview"
-          ln -s "$PWD/dist" "$RUNNER_TEMP/hollow-watch-preview/hollow-watch-demo"
+          ln -s "$PWD/dist" "$RUNNER_TEMP/hollow-watch-preview/hollow-watch"
           python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/hollow-watch-preview" &
           server=$!
           trap 'kill "$server"' EXIT
-          url=http://127.0.0.1:8765/hollow-watch-demo/
+          url=http://127.0.0.1:8765/hollow-watch/
           curl --silent --show-error --fail --retry 5 --retry-connrefused "$url" > /dev/null
           node ../../tools/demo/verify-offline.mjs "$url" --web
       - uses: actions/upload-artifact@v4
@@ -72,63 +69,52 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish_public:
-    name: Update the public Hollow Watch demo
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_public
+      - name: Check Pages settings
+        if: github.ref == 'refs/heads/main'
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          enabled=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
+          printf 'enabled=%s\n' "$enabled" >> "$GITHUB_OUTPUT"
+          if [ "$enabled" != true ]; then
+            echo "::notice::Select GitHub Actions as the source in the repository's Pages settings."
+          fi
+      - name: Upload the verified site for GitHub Pages
+        if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: games/hollow-watch/frontend/greybox/dist/
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/main' && needs.demo.outputs.publish == 'true'
     needs: demo
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
     environment:
-      name: public-demo
-      url: https://hyphaemind.github.io/hollow-watch-demo/
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: hollow-watch-pages
-          path: ${{ runner.temp }}/public-demo
-      - uses: actions/checkout@v4
-        with:
-          repository: hyphaemind/hollow-watch-demo
-          ref: main
-          token: ${{ secrets.PUBLIC_DEMO_TOKEN }}
-          path: public
-      - name: Publish the verified build and README
-        working-directory: public
+      - name: Publish the site
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify the published source revision
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
-          site="$RUNNER_TEMP/public-demo"
-          test -s "$site/index.html"
-          jq -e --arg commit "$GITHUB_SHA" '.commit == $commit and .variant == "recorded"' "$site/deployment.json"
-          mkdir -p docs
-          rsync -a --delete "$site/" docs/
-          touch docs/.nojekyll
-          cat > README.md <<'README'
-          # Hollow Watch
-
-          A harbor-noir slot prototype in three.js. Fifteen windows form a 5×3 board in a storm-lit alley.
-
-          **[Play on GitHub Pages](https://hyphaemind.github.io/hollow-watch-demo/)**
-
-          Choose from 18 recorded cases across Base, Night Watch, Boss Hunt, and The Descent. The demo uses procedural audio. [Build revision](docs/deployment.json)
-          README
-          git add -A -- README.md docs/
-          if git diff --cached --quiet; then
-            exit 0
-          fi
-          revision=$(printf '%.12s' "$GITHUB_SHA")
-          git -c user.name='github-actions[bot]' \
-            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "Publish Hollow Watch demo from $revision"
-          git push origin HEAD:main
-      - name: Verify the GitHub Pages revision
-        run: |
-          for attempt in {1..25}; do
-            if curl --fail --silent --max-time 8 \
-              "https://hyphaemind.github.io/hollow-watch-demo/deployment.json?run=$GITHUB_RUN_ID-$attempt" |
+          site="${PAGE_URL%/}/"
+          for attempt in {1..16}; do
+            if curl --fail --silent --location --max-time 8 \
+              "${site}deployment.json?revision=$GITHUB_SHA-$attempt" |
               jq -e --arg commit "$GITHUB_SHA" '.commit == $commit and .variant == "recorded"' >/dev/null; then
-              curl --fail --silent --show-error "https://hyphaemind.github.io/hollow-watch-demo/" >/dev/null
+              curl --fail --silent --show-error --location --max-time 20 "$site" >/dev/null
+              printf 'Serving %s at %s\n' "$GITHUB_SHA" "$site"
               exit 0
             fi
-            sleep 10
+            sleep 5
           done
-          echo "::error::The expected source revision is not live. Check hyphaemind/hollow-watch-demo Pages."
+          echo "::error::The GitHub Pages site did not serve the expected build revision."
           exit 1
