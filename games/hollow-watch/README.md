@@ -2,7 +2,7 @@
 
 The browser demo replays 18 recorded cases. The studio integration and production math remain under review (`LEGAL_REVIEW_PENDING`).
 
-[Try the demo](https://hyphaemind.github.io/hollow-watch/) · [Demo build and QA](frontend/greybox/README.md) · [Gameplay media](docs/media/)
+[Demo build and QA](frontend/greybox/README.md) · [Gameplay media](docs/media/)
 
 ## Design and development checkpoints
 

@@ -1,6 +1,6 @@
 # Hollow Watch browser demo
 
-[Try the demo](https://hyphaemind.github.io/hollow-watch/) · [Game design](../../design/GDD.md) · [GitHub Actions](https://github.com/hyphaemind/hollow-watch/actions/workflows/ci.yml)
+[Game design](../../design/GDD.md) · [GitHub Actions](https://github.com/hyphaemind/hollow-watch/actions/workflows/ci.yml)
 
 ## GitHub build
 
