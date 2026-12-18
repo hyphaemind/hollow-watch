@@ -108,7 +108,15 @@
  #stage.watch #hud #rules{position:absolute;left:auto;right:1%;bottom:calc(100% + 4cqw)}
  #stage.watch #hud .readouts{inset-inline-start:50%;bottom:calc(100% + 6cqw)}
  .watch #cabinet{top:27.5%}.watch #feature{top:calc(29.5% + min(62cqw,43%))}
- .watch #night-log{top:12%;max-height:14dvh}
+ .watch #night-log{top:16%;max-height:11dvh}
+}
+.watch #night-log:has(#night-board:not([hidden])){inset:45.4% auto auto 50%;translate:-50% -50%;width:57%;max-width:none;max-height:55%;text-align:center;overflow:auto;padding:1.2cqw;background:radial-gradient(ellipse at top,#2a213e,#071320);border:3px double #cc934b;box-shadow:0 0 3cqw #000a}
+.watch #night-log #night-board span{font-size:clamp(11px,1.4cqw,24px);line-height:2.5;background:#163039;border:1px solid #477276;color:#ffdd8e}
+.watch #night-log #night-board [data-marked]{background:#583729;border-color:#de9e56}
+.watch #night-log #night-board [data-sticky]{box-shadow:inset 0 0 0 2px #69ffe6}
+.watch #night-log #night-detail{font-size:clamp(11px,1.1cqw,18px);line-height:1.3}
+@media(orientation:portrait){
+ .watch #night-log:has(#night-board:not([hidden])){top:calc(27.5% + min(31cqw,21.5%));width:87%;max-height:min(55cqw,40%)}
  .watch #hud #bezel{margin-inline:auto}
  .watch #hud .case-control{margin-right:1.3%}
  .watch #hud #fast{margin-right:1.3%}
