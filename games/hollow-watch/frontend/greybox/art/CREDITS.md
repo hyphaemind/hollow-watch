@@ -1,4 +1,8 @@
-# Hollow Watch creature portraits
+# Hollow Watch artwork
+
+`coil.webp` is an original procedurally painted sea creature. `relics.mjs` draws the four low symbols as original vector illustrations. The reel cabinet reuses the harbor sky and the three creature portraits below.
+
+## Creature portraits
 
 Original portraits generated for the recorded-round demo with OpenAI ImageGen. The three panel crops are sRGB WebP exports at 256 × 256 px.
 

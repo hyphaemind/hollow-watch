@@ -27,9 +27,9 @@ async function readRound(page) {
     }));
 }
 
-async function settleCase(page, name, aspect) {
-    await page.selectOption('#case', name);
-    await page.locator('#spin').press('Enter');
+async function settleCase(page, name, aspect, button) {
+    if (!button) await page.selectOption('#case', name);
+    await page.locator('#' + (button ?? 'spin')).press('Enter');
 
     let result;
     let shot = false;
@@ -88,7 +88,20 @@ try {
             await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
             await page.goto(location.href);
             await page.waitForSelector('#spin:enabled', { timeout: 15000 });
-            if (preview) assert.equal(await page.locator('#stage').getAttribute('data-look'), 'painted-harbor');
+            if (preview) {
+                assert.equal(await page.locator('#stage').getAttribute('data-look'), 'painted-harbor');
+                await page.clock.fastForward(50);
+                assert.equal(await page.locator('.reel .cell-seal:visible').count(), 15);
+                assert.equal(await page.locator('.reel').count(), 5);
+                await page.evaluate(() => Promise.all(Array.from(document.images, image => image.decode())));
+                for (const id of ['spin', 'case', 'fast', 'replay', 'rules', 'sound']) {
+                    const box = await page.locator('#' + id).boundingBox();
+                    assert.ok(box && box.width >= 44 && box.height >= 44, `${aspect}: ${id} target`);
+                }
+                for (const [button, key] of [['spin', 'small_win'], ['replay', 'small_win'], ['spin', 'no_win']]) {
+                    await settleCase(page, key, aspect, button);
+                }
+            }
             const menu = await page.locator('#case option').evaluateAll(
                 options => options.map(option => option.value).filter(value => value !== 'rotation'),
             );

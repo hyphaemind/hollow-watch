@@ -1,3 +1,4 @@
+import { mountWatch } from './watch.mjs';
 import { AgXToneMapping, PCFSoftShadowMap, REVISION, SRGBColorSpace, WebGLRenderer } from 'three';
 import layout from '../../layout/hollow-watch-layout.json';
 import { buildWorld } from './scene.mjs';
@@ -70,6 +71,7 @@ let state = initial('idle');
 let renderer, world, look = null, settings = null, session, busy = true, tier, requestBusy, hasApproached = false;
 let nightTally, presentedWin = 0, bannerSince;
 // Boss Hunt frame grade, built the first time a Boss beat is drawn. Base never uses it.
+let watch;
 let gradePass = null;
 let currency;
 
@@ -204,13 +206,15 @@ function setBusy(value) {
 	busy = value;
 	spin.disabled = menu.disabled = value;
 	replay.disabled = value;
+	watch?.lock(value);
 	drawSpinLabel();
 }
 function drawSpinLabel() {
 	const text = !busy ? publicPreview || settings ? 'Spin' : 'Connect' :
 		tier ? tier.final ? 'Close result' : 'Skip count' :
 		['advance', 'land', 'anticipate', 'boss-grid', 'night-spin'].includes(state.phase) ? 'Spinning' : 'Playing round';
-	if (spin.textContent !== text) spin.textContent = text;
+	const caption = watch && busy ? tier ? 'Skip' : '•••' : text;
+	if (spin.textContent !== caption) spin.textContent = caption;
 }
 function showWin(amount) {
 	if (amount === presentedWin) return;
@@ -265,10 +269,10 @@ function drawCell(label, cell, at, reduced) {
 	const id = column * 3 + row;
 	const code = state.grid?.[column]?.[row];
 	const { element, face, lock, holeTag, boostTag } = label;
-	const hidden = !cell.actor.visible || !code;
+	const hidden = !code || (watch ? !(state.landed[column] <= at) : !cell.actor.visible);
 	if (element.hidden !== hidden) element.hidden = hidden;
 	if (hidden) return;
-	const [x, y] = project(world.camera, cell.base);
+	const [x, y] = watch ? [.5,.5] : project(world.camera, cell.base);
 	if (label.x !== x || label.y !== y) {
 		element.style.left = `${x * 100}%`;
 		element.style.top = `${y * 100}%`;
@@ -286,7 +290,11 @@ function drawCell(label, cell, at, reduced) {
 	if (label.code !== code) {
 		const art = symbolArt(code);
 		const portrait = portraits[code];
-		if (portrait) face.innerHTML = `<img src="${portrait}" alt="" draggable="false">`;
+		if (watch) {
+			face.innerHTML = watch.faceFor(code);
+			element.dataset.symbol = code;
+		}
+		else if (portrait) face.innerHTML = `<img src="${portrait}" alt="" draggable="false">`;
 		else if (art) face.innerHTML = art.svg;
 		else face.textContent = code;
 		element.toggleAttribute('data-portrait', Boolean(portrait));
@@ -317,15 +325,16 @@ function drawCell(label, cell, at, reduced) {
 }
 function draw(at) {
 	requestAnimationFrame(draw);
-	if (!world) return;
+	if (!world && !watch) return;
 	const reduced = media.matches;
-	world.pose(state, at, reduced);
+	if (watch) watch.pose(state);
+	else world.pose(state, at, reduced);
 	if (state.phase !== 'idle' && state.phase !== 'settled' && state.phase !== 'error' && busy && diag.lastAt != null) diag.samples.push(at - diag.lastAt);
 	diag.lastAt = at;
 	const elapsed = Math.max(0, at - state.since);
 	$('veil').style.opacity = state.phase === 'advance' ?
 		String((reduced ? .12 : .23) * Math.sin(Math.PI * Math.min(1, elapsed / state.beatMs))) : '0';
-	for (const [i, label] of labels.entries()) drawCell(label, world.cellMeshes[i], at, reduced);
+	for (const [i, label] of labels.entries()) drawCell(label, watch ? label : world.cellMeshes[i], at, reduced);
 	if (nightTally) {
 		const { from, amount, at: started, ms } = nightTally;
 		const t = reduced ? 1 : Math.min(1, Math.max(0, (at - started) / ms));
@@ -349,6 +358,7 @@ function draw(at) {
 	// world.pose set world.grade from the round state (state.boss, from the timeline's
 	// boss beats). The grade pass is GLSL, so the WebGPU renderer keeps the plain render
 	// (the Boss lights still apply there; the frame grade does not).
+	if (watch) return;
 	if (world.grade.active && renderer.isWebGLRenderer) {
 		gradePass ??= makeGradePass();
 		gradePass.render(renderer, world.scene, world.camera);
@@ -394,7 +404,7 @@ async function presentTier(step) {
 		$('banner-action').textContent = final ? 'Close result' : 'Skip count';
 	});
 	const reduced = media.matches;
-	const countMs = reduced ? 550 : step.ms;
+	const countMs = reduced || watch?.quick() ? 550 : step.ms;
 	showResultCount(Math.max(presentedWin, countFrame(step.amount, 0, reduced)), step);
 	const count = hold(countMs, false);
 	playCue({ ...step, countMs: reduced ? 0 : countMs });
@@ -402,7 +412,7 @@ async function presentTier(step) {
 	showResultCount(step.amount, step);
 	playCue({ ...step, phase: 'award' });
 	status.textContent = step.name;
-	await hold(reduced ? 750 : 1250, true);
+	await hold(reduced || watch?.quick() ? 750 : 1250, true);
 	tier = null;
 	spin.disabled = true;
 	drawSpinLabel();
@@ -441,7 +451,7 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 				state.beatMs = media.matches ? baseApproach.reduced : hasApproached ? baseApproach.repeat : step.ms;
 				if (!snap) hasApproached = true;
 				updateGrid();
-				setPhase('advance', 'Advancing');
+				setPhase('advance', watch ? 'Spinning' : 'Advancing');
 				break;
 			}
 			case 'land': setPhase('land', `Reel ${step.column + 1} landed`, { column: step.column, snap }); state.landed[step.column] = snap ? -Infinity : state.since; updateGrid(); break;
@@ -453,7 +463,7 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 			case 'impact': setPhase('impact'); break;
 			case 'hit':
 				state.hits.add(step.target);
-				setPhase('hit', 'Recorded hit');
+				setPhase('hit', watch ? 'Winning symbols' : 'Recorded hit');
 				state.hitTimes.set(step.target, snap ? 0 : state.since);
 				break;
 			case 'boss-breach':
@@ -487,11 +497,11 @@ async function playRound(book, { active = false, acknowledged = null } = {}) {
 				state.winners = new Set(step.winners); hideBanner(); showWin(won);
 				stage.removeAttribute('data-win-focus');
 				if (state.nightHoles?.size || state.nightSticky?.size) nightLog.hidden = nightBoard.hidden = false;
-				setPhase('settled', `Settled · ${multiplier(won)}`);
+				setPhase('settled', watch ? (won ? `Round win · ${multiplier(won)}` : 'No win · Spin again') : `Settled · ${multiplier(won)}`);
 				state.closeAt = snap ? -Infinity : state.since; break;
 		}
 		if (!snap) playCue(step.phase === 'night-win' ? { ...step, countMs: nightTally?.ms } : step);
-		if (state.beatMs && !snap && !(media.matches && (step.phase === 'impact' || step.phase === 'settled'))) await sleep(state.beatMs);
+		if (state.beatMs && !snap && !(media.matches && (step.phase === 'impact' || step.phase === 'settled'))) await sleep(state.beatMs * (watch?.quick() && !media.matches ? .55 : 1));
 	}
 	if (active) { showBalance((await receive('/wallet/end-round', {})).balance); trace({ wallet: 'end-round' }); }
 }
@@ -515,7 +525,7 @@ async function run(kind) {
 	try {
 		if (wantsSound && !cues.enabled) { await cues.enable(); drawSoundButton(); }
 		if (publicPreview) {
-			await playRound(recorded[menu.value]);
+			await playRound(watch ? watch.next(kind === 'replay') : recorded[menu.value]);
 		} else if (kind === 'replay') {
 			const result = await receive(`/bet/replay/hollow-watch/p1/${menu.value}/1`);
 			await playRound(result.state);
@@ -532,9 +542,7 @@ async function run(kind) {
 		setPhase('error', error.message);
 	} finally { requestBusy = false; setBusy(false); }
 }
-async function start() {
-	if (!publicPreview && !['localhost', '127.0.0.1'].includes(location.hostname)) throw new Error('Loopback development only.');
-	const params = new URLSearchParams(location.search);
+async function openStreet(params) {
 	const wantsLook = publicPreview ? null : params.get('look');
 	const backend = wantsLook ? 'webgl' : params.get('renderer') || 'webgl';
 	if (backend === 'webgl') {
@@ -571,6 +579,18 @@ async function start() {
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = PCFSoftShadowMap;
 	new ResizeObserver(resize).observe(stage);
+}
+async function start() {
+	if (!publicPreview && !['localhost', '127.0.0.1'].includes(location.hostname)) throw new Error('Loopback development only.');
+	const params = new URLSearchParams(location.search);
+	if (publicPreview && params.get('view') !== 'street') {
+		watch = mountWatch(stage, labels, recorded, portraits);
+		for (const [i, label] of labels.entries()) label.a = { column: Math.floor(i / 3), row: i % 3 };
+		state.grid = recorded.no_win[0].grid;
+		state.landed = Array(5).fill(-Infinity);
+	} else {
+		await openStreet(params);
+	}
 	requestAnimationFrame(draw);
 	for (const [value, text] of Object.entries(cases)) menu.add(new Option(text, value));
 	spin.addEventListener('click', () => tier ? skipResult() : run('spin'));
@@ -583,8 +603,14 @@ async function start() {
 		$('disclosure').textContent = 'Recorded demo · No real wagers';
 		$('balance').parentElement.hidden = true;
 		$('bet').parentElement.hidden = true;
-		menu.value = 'small_win';
-		setPhase('idle', 'Ready');
+		if (watch) { menu.selectedIndex = -1; updateGrid(); }
+		else {
+			menu.value = 'small_win';
+			const back = document.createElement('a');
+			back.href = location.pathname; back.textContent = 'Play the reels';
+			$('logo').append(back);
+		}
+		setPhase('idle', watch ? 'Spin to begin' : 'Ready');
 		setBusy(false);
 		return;
 	}
