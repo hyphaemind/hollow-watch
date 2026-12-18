@@ -41,7 +41,7 @@ See `loop-state.json` for current status. The commands are the contract:
 | `layout-anchors` | Every anchor projects inside its layout quad, 16:9 and 9:16, hero and HUD never cover an opening | `node games/hollow-watch/tools/check-layout.mjs` |
 | `camera-match` | The Blender and runtime cameras agree within 1 px at both aspects | `assets/src/camera_match.py` then `tools/camera-match-compare.mjs` |
 | `street-is-a-street` | The street reads as architecture, measured: opening contrast, wall relief, silhouette depth | `tools/opening-contrast.py` plus `tools/street-relief.py` |
-| `plate-occlusion` | Live 3D inside a room is occluded by the window frame, with no shader errors | `hwp2-browser/run-plate-test.py` |
+| `plate-occlusion` | Live 3D inside a room is occluded by the window frame, with no shader errors | `node games/hollow-watch/frontend/greybox/qa/run-plate-test.mjs <packed> <out> <16x9|9x16>` |
 | `symbol-reads` | Every symbol reads by silhouette at 44 CSS px, pairwise distinct | `node games/hollow-watch/tools/silhouette-check.mjs` |
 | `budgets` | Draw calls, triangles and lamp count inside B8.3 on the device matrix | `hwp2-browser/run-greybox.py` |
 | `perf-real` | 60 fps desktop, 30 plus fps mid phone, no reveal frame over 50 ms, flat memory over 500 spins | needs real GPU hardware, not SwiftShader |
