@@ -65,21 +65,20 @@ camera.projectionMatrix.elements[8] = -2 * shiftX;
 camera.projectionMatrix.elements[9] = 2 * shiftY;
 camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-// H1 on the runtime side: every cell centre must land in its own quad.
-const toPixels = point => {
-	const ndc = new T.Vector3(...point).applyMatrix4(camera.matrixWorldInverse)
-		.applyMatrix4(camera.projectionMatrix);
-	return [((ndc.x / ndc.z === Infinity ? 0 : ndc.x) + 1) / 2 * width, (1 - ndc.y) / 2 * height];
-};
+function projectedCenter(quad) {
+	const [a, b, c, d] = quad.map(([x, y]) => new T.Vector2(x * width, y * height));
+	const ac = c.sub(a), bd = d.sub(b);
+	const fraction = b.sub(a).cross(bd) / ac.cross(bd);
+	if (!(fraction > 0 && fraction < 1)) throw new Error('Invalid opening diagonals');
+	return a.addScaledVector(ac, fraction);
+}
 camera.updateMatrixWorld(true);
 let worst = 0, worstCell = null;
 for (const [id, cell] of Object.entries(spec.cells)) {
 	const projected = new T.Vector3(...cell.world_center_m).project(camera);
 	const got = [(projected.x + 1) / 2 * width, (1 - projected.y) / 2 * height];
-	const xs = cell.quad.map(p => p[0]), ys = cell.quad.map(p => p[1]);
-	const want = [(Math.min(...xs) + Math.max(...xs)) / 2 * width,
-		(Math.min(...ys) + Math.max(...ys)) / 2 * height];
-	const delta = Math.hypot(got[0] - want[0], got[1] - want[1]);
+	const want = projectedCenter(cell.quad);
+	const delta = Math.hypot(got[0] - want.x, got[1] - want.y);
 	if (delta > worst) { worst = delta; worstCell = id; }
 }
 report.camera_worst_delta_px = Number(worst.toFixed(3));

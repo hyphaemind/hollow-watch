@@ -378,40 +378,34 @@ def build_rooms(spec, cells, materials, body):
     return made
 
 
-def build_street(layout_mode, materials):
-    """Cobbles as an annulus under the crescent, wide enough to leave the frame."""
+def build_street(layout_mode, materials, near_y=None):
     street = layout_mode['street']
     radius = street['radius_m']
+    if near_y is None:
+        cam_pos = (layout_mode.get('camera') or {}).get('position_m')
+        near_y = to_blender(cam_pos).y - 2.0 if cam_pos is not None else -2.0
     mesh = bpy.data.meshes.new('geo_street')
     bm = bmesh.new()
-    inner_r, outer_r = 1.5, radius + 2.0
+    outer_r = radius + 2.0
     steps = 96
     span = math.radians(150)
-    ring_in, ring_out = [], []
+    ring_near, ring_out = [], []
     for i in range(steps + 1):
         angle = -span / 2 + span * i / steps
-        # The crescent opens toward -Z in three, and to_blender maps (x, y, z) to
-        # (x, -z, y), so three -Z becomes Blender +Y. An earlier comment here claimed
-        # -Y and the sweep followed it, which put the entire cobbled street behind the
-        # camera: world bounds ran Y -22.0 to -0.39 while every facade sits at Y +18.79
-        # to +20. The street rendered as a black void and it was blamed on normals, on
-        # the world, and on lamp energy before anyone printed the bounds.
-        direction = Vector((math.sin(angle), math.cos(angle), 0))
-        ring_in.append(bm.verts.new(direction * inner_r))
-        ring_out.append(bm.verts.new(direction * outer_r))
+        outer = Vector((math.sin(angle), math.cos(angle), 0)) * outer_r
+        ring_near.append(bm.verts.new(Vector((outer.x, near_y, 0.0))))
+        ring_out.append(bm.verts.new(outer))
     for i in range(steps):
-        bm.faces.new((ring_in[i], ring_in[i + 1], ring_out[i + 1], ring_out[i]))
+        bm.faces.new((ring_near[i], ring_near[i + 1], ring_out[i + 1], ring_out[i]))
     bm.to_mesh(mesh)
     bm.free()
     obj = bpy.data.objects.new('geo_street', mesh)
     obj.data.materials.append(materials['cobble'])
     bpy.context.scene.collection.objects.link(obj)
-    # Print the extent, because the ground has twice looked like a lighting problem when
-    # the question was whether it is even in shot. Compare against the camera below.
     corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
     lo = [round(min(c[i] for c in corners), 2) for i in range(3)]
     hi = [round(max(c[i] for c in corners), 2) for i in range(3)]
-    print(f'GROUND geo_street inner_r {inner_r} outer_r {outer_r:.1f} '
+    print(f'GROUND geo_street near_y {near_y:.2f} outer_r {outer_r:.1f} '
           f'span {math.degrees(span):.0f} deg, world bounds {lo} to {hi}, '
           f'material {materials["cobble"].name}', flush=True)
     return obj
@@ -651,7 +645,9 @@ def main():
             build_house({'center_m': centre, 'yaw_deg': yaw, 'width_m': 3.49},
                         {}, materials, with_openings=False)
 
-    build_street(spec, materials)
+    near_y = min(to_blender(layout[m]['camera']['position_m']).y
+                 for m in ('16x9', '9x16')) - 2.0
+    build_street(spec, materials, near_y=near_y)
     build_street_lamps(spec, materials)
 
     # Moon key with soft shadows. The facades face the camera, so the key has to travel
