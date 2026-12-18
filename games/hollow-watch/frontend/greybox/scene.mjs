@@ -186,7 +186,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	const creatureSkin = new T.MeshStandardMaterial({ color: '#312c26', roughness: .88 });
 	const noBody = new T.MeshBasicMaterial({ visible: false });
 	const shutter = role => new T.MeshBasicMaterial({ map: apertureMap(role), side: T.DoubleSide, toneMapped: false });
-	const panelMaterials = library ? [closed, closed] : [shutter('shutter'), shutter('door')];
+	const panelMaterials = library ? [closed, closed] : ['amber', 'sea', 'ember', 'oak', 'teak'].map(shutter);
 	const huntPanels = bossGrade ? [shutter('boss-shutter'), shutter('boss-door')] : [];
 	const backlights = !library && bossGrade ? roomBacks(f.anchors.map(a => resized(a.opening, 1.22)
 		.map(p => push(f.surface(a.wall, p), .63)))) : null;
@@ -198,7 +198,14 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		scene.add(anchor);
 		const face = q => q.map(p => f.surface(a.wall, p));
 		const mouth = face(a.opening);
-		const outer = face(resized(a.opening, 1.025));
+		const outer = face(resized(a.opening, 1.085));
+		const casing = outer.map(p => push(p, -.105));
+		shell.slate.push(tube(outer, casing).geometry);
+		shell.clapboard.push(ring(casing, mouth.map(p => push(p, -.105))).geometry);
+		const hood = face(resized(a.opening, 1.13));
+		const crown = [hood[0], hood[1], outer[1], outer[0]];
+		shell.slate.push(tube(crown, crown.map(p => push(p, -.17))).geometry);
+		shell.slate.push(plate(crown.map(p => push(p, -.17))).geometry);
 		// Frame: a raised surround on the wall face, standing proud of the masonry.
 		const rim = dress(ring(outer.map(p => push(p, -FRAME * .5)), mouth.map(p => push(p, -FRAME * .5)), dim), 'slate');
 		// Reveal: the thickness of the wall, visible as the opening turns away.
@@ -236,7 +243,8 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		root.quaternion.copy(f.camera.quaternion);
 		const inv = root.quaternion.clone().invert();
 		const panelPoints = quad.map(p => p.clone().sub(root.position).applyQuaternion(inv));
-		const panel = plate(panelPoints, panelMaterials[Number(a.row === 2)]);
+		const finish = library ? 0 : a.row === 2 ? 3 + a.column % 2 : [1,0,2,1,0,2,1,0,2,1][a.column + a.row * 5];
+		const panel = plate(panelPoints, panelMaterials[finish]);
 	apertureUV(panel.geometry);
 		root.add(panel);
 		const edge = new T.Vector3();
@@ -257,7 +265,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 		actor.quaternion.copy(f.camera.quaternion);
 		actor.position.copy(push(a.point, SYMBOL_BACK));
 		street.add(actor, root, lamp);
-		return { a, anchor, rim, root, panel, actor, lamp, lampAt, unit, setDoorWidth, base: actor.position.clone() };
+		return { a, anchor, rim, root, panel, finish, actor, lamp, lampAt, unit, setDoorWidth, base: actor.position.clone() };
 	});
 	let roomBounce;
 	for (const [role, parts] of Object.entries(shell)) {
@@ -333,7 +341,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	// B3.4 allows six live lamps plus the muzzle. Two of them are the street's own gas
 	// lamps, which burn constantly, so the reassignable room pool is four.
 	const streetLamps = dressing.lamps.map(spec => {
-		const post = new T.PointLight(spec.color, library ? spec.intensity : mode === '9x16' ? 6.4 : 9, library ? spec.distance : 7.6, 1.9);
+		const post = new T.PointLight(spec.color, library ? spec.intensity : mode === '9x16' ? 9.2 : 14, library ? spec.distance : 7.6, 1.9);
 		post.position.copy(spec.position);
 		scene.add(post);
 		return post;
@@ -352,9 +360,9 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 	// are far darker than the step 1 greys, so this is tuned against them, not the greybox.
 	const moonInk = library ? '#a8c6e8' : '#75c8f9';
 	const fillInk = library ? '#4d6f8f' : '#87afdf';
-	const moon = new T.DirectionalLight(moonInk, library ? 3.4 : 1.03);
+	const moon = new T.DirectionalLight(moonInk, library ? 3.4 : 1.66);
 	moon.castShadow = true;
-	const fill = new T.HemisphereLight(fillInk, library ? '#070b0d' : '#402c63', library ? 1.1 : .72);
+	const fill = new T.HemisphereLight(fillInk, library ? '#070b0d' : '#704333', library ? 1.1 : 1.04);
 	const [moonLevel, fillLevel] = [moon.intensity, fill.intensity];
 	scene.add(hero, moon, moon.target, fill);
 	scene.updateMatrixWorld(true);
@@ -550,7 +558,7 @@ export function buildWorld(layout, mode, width, library = null, { bossGrade = tr
 			root.scale.y = a.row === 2 ? 1 : Math.max(.001, 1 - reveal);
 			if (a.row === 2) cell.setDoorWidth(Math.cos(reveal * Math.PI / 2));
 			root.visible = (graded ? cell !== mount : !boss || firingCell) && (a.row === 2 ? reveal < .99 : reveal < .999);
-			panel.material = (graded ? huntPanels : panelMaterials)[Number(a.row === 2)];
+			panel.material = graded ? huntPanels[Number(a.row === 2)] : panelMaterials[cell.finish];
 			actor.visible = Boolean(symbol && reveal > .35 && emerge > 0);
 			// Each kind is one merged body, so landing a symbol swaps geometry rather
 			// than building a figure, and the draw call count stays flat.

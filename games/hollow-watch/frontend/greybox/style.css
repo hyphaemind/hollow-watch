@@ -16,8 +16,8 @@ body { margin: 0; min-height: 100dvh; display: grid; place-items: center; backgr
 #view canvas { display: block; width: 100%; height: 100%; }
 #view::after {
 	content: ''; position: absolute; inset: 0;
-	background: linear-gradient(180deg, #0509138a, transparent 23%, transparent 68%, #0d061b80),
-		radial-gradient(ellipse at 53% 48%, transparent 42%, #0807188c 100%);
+	background: linear-gradient(180deg, #05091346, transparent 23%, transparent 68%, #0d061b80),
+		radial-gradient(ellipse at 53% 48%, transparent 42%, #04111972 100%);
 	background-color: transparent; transition: background-color .24s ease-out;
 }
 #stage[data-celebration] #view::after { background-color: #130b254a; }
@@ -26,7 +26,7 @@ body { margin: 0; min-height: 100dvh; display: grid; place-items: center; backgr
 #logo { top: 2.4%; left: 2%; display: grid; align-content: start; gap: .35rem; }
 h1 {
 	margin: 0; width: max-content;
-	color: #fff4d4; font: 800 clamp(1rem, 4.1cqw, 3.85rem)/.91 var(--display);
+	color: #fff4d4; font: 800 clamp(1rem, 3.2cqw, 3.05rem)/.91 var(--display);
 	text-transform: uppercase; letter-spacing: .02em;
 	text-shadow: 0 2px 0 #6f4a2b, 0 4px 7px #040409, 0 0 28px #06080d;
 }
@@ -91,9 +91,9 @@ h1 {
 	position: absolute; inset: auto 2% 1.55%; display: grid; grid-template-columns: auto minmax(0, 1fr);
 	gap: clamp(.6rem, 2.5cqw, 2.25rem); align-items: center; align-content: center;
 	padding: .62rem max(1.4%, env(safe-area-inset-right)) max(.62rem, env(safe-area-inset-bottom)) max(1.4%, env(safe-area-inset-left));
-	border: 1px solid #9b7144; border-top-color: #edba66; border-radius: 10px;
-	background: linear-gradient(115deg, #1f253c, #0b1526 48%, #161426);
-	box-shadow: inset 0 0 0 2px #100d1c, 0 8px 28px #04050baf;
+	border: 1px solid #9b7144; border-top-color: #edba66; border-radius: 4px;
+	background: radial-gradient(ellipse at 50% -70%, #3263657a, transparent 75%), linear-gradient(#10242afb,#061216fa);
+	box-shadow: inset 0 0 0 3px #081619, inset 0 0 0 4px #ae95614a, 0 8px 28px #04050baf;
 }
 .readouts { display: flex; gap: clamp(.55rem, 1.5cqw, 1.4rem); align-items: center; color: var(--muted); font-size: .76rem; font-variant-numeric: tabular-nums; }
 .readouts b { display: block; color: var(--paper); white-space: nowrap; }
@@ -104,7 +104,7 @@ h1 {
 .case-control { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .65rem; min-width: 0; }
 .case-control span { color: var(--muted); font-size: .67rem; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
 button, select, summary {
-	color: #e4edee; background: linear-gradient(#233048, #111a2d); border: 1px solid #536078; border-radius: 5px;
+	color: #e4edee; background: linear-gradient(#193437, #102022); border: 1px solid #58706a; border-radius: 3px;
 	font: 650 clamp(.73rem, 1.27cqw, .88rem)/1.15 system-ui, sans-serif; box-shadow: inset 0 0 0 1px #0a1320;
 	min-height: 44px;
 }
@@ -116,7 +116,7 @@ button:enabled:hover, select:enabled:hover, summary:hover { border-color: var(--
 button:disabled, select:disabled { opacity: .8; }
 #spin { min-height: 48px; font: 800 clamp(.79rem, 1.7cqw, 1.24rem)/1.1 var(--display); letter-spacing: .06em; }
 #spin:enabled {
-	color: #201207; background: linear-gradient(160deg, #fff0b2, #ffc366 54%, #e78b3f);
+	color: #201207; background: linear-gradient(#ffedb4, #edb55d 48%, #dda04d 53%, #ffc576);
 	border-color: #ffe09d; box-shadow: inset 0 0 0 2px #ad692c85, inset 0 0 0 3px #fff1b496, 0 4px 16px #d980363e;
 }
 #spin:enabled:active { box-shadow: inset 0 3px 7px #52260991, inset 0 0 0 2px #ad692c85; }
@@ -273,4 +273,13 @@ button:disabled, select:disabled { opacity: .8; }
 	#banner { animation: result-fade .15s ease-out both; transition: none; }
 	#view::after { transition: none; }
 	#night-title::before { transition: none; }
+}
+#view canvas { filter: contrast(1.12) saturate(1.17); }
+#logo h1 { letter-spacing: .065em; }
+#stage[data-phase="idle"] #status::before { content: ''; display: inline-block; width: .48em; height: .48em; margin-right: .65em; background: #85ebcb; box-shadow: 0 0 8px #63d3bc; transform: rotate(45deg); }
+#hud #spin { letter-spacing: .14em; text-transform: uppercase; }
+#spin::before, #spin::after { content: ''; display: inline-block; vertical-align: middle; margin: 0 8%; width: .31em; height: .31em; border: 1px solid currentColor; transform: rotate(45deg); }
+@media (orientation: landscape) and (min-width: 1000px) {
+	[data-preview] #hud { inset-inline: 8%; }
+	#hud .controls { grid-template-columns: minmax(0,1.5fr) 1fr .6fr .6fr; }
 }

@@ -197,10 +197,42 @@ export function atmosphereMap(kind, moon = [.6, .1], aspect = 1) {
 
 export function apertureMap(kind) {
 	return cached(`aperture:${kind}`, () => {
+		const glazed = ['amber', 'sea', 'ember', 'oak', 'teak'].includes(kind);
 		const w = 128, h = 192, data = new Uint8ClampedArray(w * h * 4);
 		for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
 			const u = (x + .5) / w, v = (y + .5) / h, i = (y * w + x) * 4;
 			const grain = tileNoise(u * 3, v, 9, 361), speckle = hash(x, y, 71);
+			if (glazed) {
+				const door = kind === 'oak' || kind === 'teak';
+				const cold = kind === 'sea' || kind === 'teak';
+				const dx = Math.abs(u - .5), edge = .5 - dx;
+				const radius = Math.hypot(dx, (v - .679) * 1.38);
+				const arch = v > .679 ? .392 - radius : edge - .108;
+				const sill = v - (door ? .608 : .119);
+				const bevel = Math.min(arch, sill);
+				const brass = (n) => rgba(data, i, n, n * .72, n * .38);
+				const timber = 17 + grain * 23 + speckle * 9 + 8 * Math.sin(u * 121 + grain * 6);
+				const bar = Math.min(dx, Math.abs(v - .679), v < .679 ? Math.abs(dx - .201) : 1,
+					v > .679 ? Math.abs(dx - (v - .679) * 1.38) : Math.abs(v - .394));
+				if (bevel > .014 && bar > .012 && !(v > .666 && radius < .08)) {
+					const glow = Math.exp(-6 * dx ** 2 - 5 * (v - (door ? .68 : kind === 'ember' ? .28 : .48)) ** 2);
+					const curtain = !door && dx > .25 + .08 * Math.sin(5 * v) ? .4 + .15 * Math.cos(u * 99) : 1;
+					const n = (.31 + .69 * glow) * (.67 + .36 * grain + .1 * speckle) * curtain * (kind === 'ember' ? .75 : 1) * Math.min(1, .46 + Math.min(bar, bevel) * 9);
+					if (cold) rgba(data, i, 24 + 56*n, 40 + 157*n, 48 + 159*n);
+					else rgba(data, i, 64 + 223*n, 27 + 153*n, 14 + 72*n*n);
+				} else if (Math.abs(bevel + .028) < .009 || Math.abs(edge - .031) < .006 || Math.abs(v - .048) < .006 || (bevel > 0 && v > .66 && radius < .062)) {
+					brass(98 + 76 * grain);
+				} else if (door && v < .56 && edge > .11 && dx > .033) {
+					const inset = Math.min(dx - .033, edge - .11, Math.abs(v - .29), .56 - v, v - .09);
+					if (Math.hypot(dx - .089, (v - .37) * 1.55) < .032) brass(222);
+					else if (inset > .011 && inset < .023) brass(99);
+					else rgba(data, i, timber * 1.19, timber * .81, timber * .65);
+				} else {
+					const n = bevel > 0 ? 19 : timber * (.63 + .38 * Number(v > .5));
+					rgba(data, i, n * .79, n, n * 1.13);
+				}
+				continue;
+			}
 			if (kind === 'boss-room') {
 				const x = Math.abs(u - .67), y = v - .80;
 				const spread = .17 + .39 * Math.max(0, -y);

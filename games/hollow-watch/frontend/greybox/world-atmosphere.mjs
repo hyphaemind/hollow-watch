@@ -62,6 +62,74 @@ export function harborAtmosphere({ scene, f, lamps, groundY }) {
 			facet([[x,y],[x+.004,y],[x+.004,y+.008],[x,y+.008]], '#91664a', 32.9);
 		}
 	}
+	const rect = (x, y, w, h, ink, depth) => facet([[x,y],[x+w,y],[x+w,y+h],[x,y+h]], ink, depth);
+	const iron = '#101921';
+	const wire = (left, top, end, sag, depth) => {
+		const at = t => [t, top + (end - top) * t + 4 * sag * t * (1 - t)];
+		for (let i = 0; i < 40; i++) span(at(i / 40), at((i + 1) / 40), left, iron, depth);
+		return at;
+	};
+	const line = wire(.0012, phone ? .065 : -.12, phone ? .105 : -.07, phone ? .072 : .192, 7.6);
+	wire(.00065, phone ? .115 : -.16, phone ? .078 : -.01, phone ? .05 : .126, 7.9);
+	for (const t of [.266,.309,.354,.407,.63,.681,.745,.802]) {
+		const [x,y] = line(t);
+		const length = (phone ? .017 : .032) * (1.1 + .36 * Math.sin(t * 76));
+		const w = length * .62 / f.camera.aspect;
+		facet([[x,y],[x+w,y],[x+w*.78,y+length],[x+w*.42,y+length*.71],[x-w*.21,y+length*.9]], t < .4 || t > .7 ? '#753622' : '#84613b',7.58);
+	}
+	if (!phone) {
+		const depth = 3.35;
+		const brass = '#b17a44';
+		const rim = '#ffdf8a';
+		const ironwork = '#100f16';
+		const cx = .155;
+		span([-.01,.205],[.199,.205],.006,ironwork,depth);
+		span([-.01,.201],[.199,.201],.0016,brass,depth-.01);
+		span([.009,.344],[.128,.205],.005,ironwork,depth);
+		for (let i=0; i<46; i++) {
+			const spiral = j => {
+				const r = .054 * (1 - j / 53), a = j * .21;
+				return [.126 + r * Math.cos(a) / f.camera.aspect, .259 + r * Math.sin(a)];
+			};
+			span(spiral(i),spiral(i+1),.003,ironwork,depth);
+		}
+		for (const side of [-1,1]) {
+			span([cx,.205],[cx+side*.015,.284],.002,ironwork,depth);
+			span([cx,.206],[cx+side*.015,.284],.0007,brass,depth-.01);
+		}
+		for (const [size,color,d] of [[.088,ironwork,3.35],[.082,brass,3.34],[.077,'#113438',3.33],[.068,rim,3.32],[.066,'#102027',3.31]]) {
+			facet(Array.from({length:48},(_,i)=>[cx + Math.cos(i*Math.PI/24)*size/f.camera.aspect,.36+Math.sin(i*Math.PI/24)*size]),color,d);
+		}
+		span([cx,.327],[cx,.404],.004,rim,3.28);
+		span([cx-.015,.345],[cx+.015,.345],.003,rim,3.28);
+		for (const side of [-1,1]) {
+			span([cx,.403],[cx+.019*side,.382],.003,rim,3.28);
+			facet([[cx+.023*side,.37],[cx+.021*side,.391],[cx+.012*side,.377]],rim,3.27);
+		}
+		for (let i=0;i<20;i++) {
+			const angle = i * Math.PI / 10;
+			const x=cx+.043*Math.cos(angle), y=.36+.076*Math.sin(angle);
+			rect(x-.0009,y-.0017,.0018,.0034,rim,3.26);
+		}
+		for (const x of [.872,.9,.945,.975,.998]) {
+			rect(x,.446,.007,.074,iron,32);
+			rect(x-.001,.445,.009,.004,'#42616a',31.9);
+		}
+		for (let i = 0; i < 86; i++) {
+			const x = .86 + .148 * ((i * 37) % 89) / 89;
+			const y = .59 + .114 * ((i * 31) % 87) / 87;
+			rect(x,y,.002 + .014 * (i%5)/5,.0016, Math.abs(x-.925)<.007 ? '#bb7944' : '#284c59',31);
+		}
+		for (let i=0; i<8; i++) {
+			const y=.314+i*.021;
+			span([.941,y],[.955,y+.021],.001,iron,38);
+			span([.955,y],[.941,y+.021],.001,iron,38);
+		}
+		rect(.94,.30,.002,.198,iron,38);
+		rect(.955,.30,.002,.198,iron,38);
+		rect(.935,.288,.026,.03,iron,37);
+		for (const x of [.937,.944,.951]) rect(x,.292,.005,.011,'#ffbe73',36);
+	}
 	const harbor = new T.BufferGeometry();
 	harbor.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
 	harbor.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
@@ -89,7 +157,7 @@ export function harborAtmosphere({ scene, f, lamps, groundY }) {
 			blending: T.AdditiveBlending, fog: false, depthWrite: false, toneMapped: false }));
 		halo.name = 'harbor_lamp_halo';
 		halo.position.copy(light.position).lerp(f.camera.position, .018);
-		halo.scale.setScalar(phone ? .57 : .87);
+		halo.scale.setScalar(phone ? .81 : 1.35);
 		const reflection = new T.Mesh(reflectionGeometry, new T.MeshBasicMaterial({ map: atmosphereMap('reflection'),
 			color: '#f3be88', transparent: true, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true,
 			polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
@@ -110,7 +178,7 @@ export function harborAtmosphere({ scene, f, lamps, groundY }) {
 		silhouette.material.color.set(graded ? '#bdabb3' : '#ffffff');
 		for (const [i, { object, rest, opacity }] of banks.entries()) {
 			object.position.copy(rest).addScaledVector(right, reduced ? 0 : Math.sin(time * (.17 + i * .09) + i) * (.8 + .45 * i));
-			object.material.opacity = opacity * (graded ? 1.16 : grade ? 1.65 : 1);
+			object.material.opacity = opacity * (graded ? 1.16 : grade ? 1.65 : 1.62);
 			object.material.color.set(graded ? '#ad546c' : grade === 'nightWatch' ? '#a27ac1' : grade === 'descent' ? '#66ae8d' : '#58a5ac');
 		}
 		for (const [i, { light, halo, reflection, rest, width, intensity }] of practicals.entries()) {
@@ -118,10 +186,10 @@ export function harborAtmosphere({ scene, f, lamps, groundY }) {
 			const shimmer = reflectionShimmer(at, i, reduced);
 			const gain = flicker * (grade === 'nightWatch' ? .72 : grade === 'descent' ? .60 : 1);
 			light.intensity = intensity * (graded ? .34 : 1) * gain;
-			halo.material.opacity = (graded ? .25 : .43) * gain;
+			halo.material.opacity = (graded ? .25 : .79) * gain;
 			reflection.position.copy(rest).addScaledVector(right, .037 * shimmer);
 			reflection.scale.x = width * (1 + .067 * shimmer);
-			reflection.material.opacity = (graded ? .48 : .70) * gain * (1 + .081 * shimmer);
+			reflection.material.opacity = (graded ? .48 : .97) * gain * (1 + .081 * shimmer);
 		}
 	} };
 }

@@ -45,7 +45,7 @@ export function investigator(f) {
 			const nx = normal.getX(i), ny = normal.getY(i), nz = normal.getZ(i);
 			const { fill, key, rim } = investigatorLight(nx, ny, nz);
 			const shade = fill * (.80 + .27 * Math.max(0, -.46 * nx + .32 * ny + .82 * nz));
-			base.copy(c).multiplyScalar(shade).lerp(ambient, .026).lerp(edge, .34 * key).lerp(baseEdge, .27 * rim);
+			base.copy(c).multiplyScalar(shade * .67).lerp(ambient, .026).lerp(edge, .72 * key).lerp(baseEdge, .65 * rim).lerp(baseEdge, .48 * Math.max(0, -.89 * nx + .42 * ny) ** 5);
 			hunt.copy(c).multiplyScalar(shade * .92).lerp(ambient, .027).lerp(edge, .43 * key).lerp(bossEdge, .25 * rim);
 			color.push(base.r, base.g, base.b);
 			huntColors.push(hunt.r, hunt.g, hunt.b);
@@ -59,9 +59,9 @@ export function investigator(f) {
 		parts.push(geometry);
 	};
 	const ellipsoid = (x, y, z, sx, sy, depth, ink, rim, tilt = 0, finish = wool) => {
-		add(new T.SphereGeometry(.5, 10, 6).scale(sx * w, sy * h, depth).rotateZ(tilt).translate(...point(x, y, z)), ink, rim, finish);
+		add(new T.SphereGeometry(.5, 20, 12).scale(sx * w, sy * h, depth).rotateZ(tilt).translate(...point(x, y, z)), ink, rim, finish);
 	};
-	const loft = (rings, ink, rim, finish = wool, count = 16) => {
+	const loft = (rings, ink, rim, finish = wool, count = 32) => {
 		const positions = [], indices = [];
 		for (const [x, y, z, rx, rz, bend = 0, fold = 0] of rings) for (let i = 0; i < count; i++) {
 			const angle = 2 * Math.PI * i / count;
@@ -85,7 +85,7 @@ export function investigator(f) {
 		geo.computeVertexNormals();
 		add(geo, ink, rim, finish);
 	};
-	const bar = (from, to, wide, narrow, ink, rim, finish, sides = 8, flatten = 1) => {
+	const bar = (from, to, wide, narrow, ink, rim, finish, sides = 16, flatten = 1) => {
 		const a = point(...from), b = point(...to), d = b.clone().sub(a);
 		const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize());
 		add(new T.CylinderGeometry(narrow, wide, d.length(), sides).scale(1, 1, flatten).applyQuaternion(q)
@@ -133,6 +133,10 @@ export function investigator(f) {
 	loft([[.347,.193,-.007,.145,.111], [.349,.198,-.003,.232,.153,.020],
 		[.349,.215,-.003,.225,.151,.021], [.346,.221,-.006,.141,.107]], '#282c32', '#a57a54');
 	face([[.413,.172,.100],[.450,.178,.085],[.447,.195,.087],[.411,.193,.103]], '#4d3b2d', '#a8794e', leather);
+	face([[.18,.436,.131],[.218,.418,.134],[.492,.655,.136],[.466,.69,.135]], '#492e22', bronze, leather);
+	bar([.192,.439,.135],[.47,.683,.142], .002, .002, '#bc925d',bronze,metal);
+	for (const y of [.558,.584]) bar([.341,y,.172],[.404,y-.014,.172],.004,.004,'#bf904c',bronze,metal);
+	loft([[.349,.199,-.003,.233,.154,.020],[.349,.203,-.003,.233,.154,.020]], '#796044', '#dfb06d', leather);
 	body.add(finish('Coat and fedora'));
 
 	// A beveled silhouette prop, black leather glove, and heavy turned-up cuff.
